@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "unsupported_file_type",
+    "message": "File type text/plain is not supported. Upload a PNG, JPEG, WebP image or a PDF.",
+    "details": {
+      "received": "text/plain",
+      "allowed": ["image/png", "image/jpeg", "image/webp", "application/pdf"]
+    }
+  }
+}

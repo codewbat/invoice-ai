@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvoiceAI — UI mockups (for approval)</title>
+<!-- Optional webfonts; page falls back to system fonts offline. No external images are used. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --primary:#4F46E5;--on-primary:#fff;--primary-c:#E0E7FF;--on-primary-c:#1E1B4B;
+  --secondary:#0F766E;--error:#DC2626;--error-c:#FEE2E2;--on-error-c:#7F1D1D;
+  --bg:#F7F8FA;--surface:#FFFFFF;--surface-var:#EEF0F4;--on-surface:#0F172A;--on-surface-var:#475569;
+  --sc-low:#FAFBFC;--sc:#F1F5F9;--sc-high:#E9EDF3;--outline:#CBD5E1;--outline-var:#E2E8F0;
+  --auto-fg:#047857;--auto-bg:#D1FAE5;--rev-fg:#B45309;--rev-bg:#FEF3C7;--appr-fg:#1D4ED8;--appr-bg:#DBEAFE;
+  --demo-fg:#7C3AED;--demo-bg:#EDE9FE;--issue-b:#DC2626;--issue-f:#FEF2F2;
+  --c-hi:#10B981;--c-mid:#F59E0B;--c-lo:#EF4444;--track:#E2E8F0;
+  --font:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+.dark{
+  --primary:#A5B4FC;--on-primary:#1E1B4B;--primary-c:#3730A3;--on-primary-c:#E0E7FF;
+  --error:#F87171;--error-c:#7F1D1D;--on-error-c:#FEE2E2;
+  --bg:#0B0F17;--surface:#111827;--surface-var:#1F2937;--on-surface:#E5E7EB;--on-surface-var:#94A3B8;
+  --sc-low:#0F1521;--sc:#161D2B;--sc-high:#1E2636;--outline:#334155;--outline-var:#1F2937;
+  --auto-fg:#6EE7B7;--auto-bg:#064E3B;--rev-fg:#FCD34D;--rev-bg:#78350F;--appr-fg:#93C5FD;--appr-bg:#1E3A8A;
+  --demo-fg:#C4B5FD;--demo-bg:#3B0764;--issue-b:#F87171;--issue-f:#2A1215;
+  --c-hi:#34D399;--c-mid:#FBBF24;--c-lo:#F87171;--track:#273043;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:#E7E9EE;color:#0F172A;-webkit-font-smoothing:antialiased;padding:40px 32px 80px}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.mono{font-family:var(--mono);font-weight:500}
+h1.page{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.lede{color:#475569;max-width:820px;margin:6px 0 28px;line-height:1.5;font-size:14px}
+h2.sec{font-size:13px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#475569;margin:44px 0 16px}
+svg.i{width:20px;height:20px;fill:currentColor;flex:none}
+svg.i.s{width:16px;height:16px} svg.i.xs{width:14px;height:14px} svg.i.l{width:24px;height:24px}
+
+/* tokens strip */
+.tokens{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.swatches{display:grid;grid-template-columns:repeat(8,88px);gap:8px}
+.sw{border-radius:10px;overflow:hidden;background:#fff;border:1px solid #E2E8F0;font-size:10.5px}
+.sw b{display:block;height:44px}
+.sw span{display:block;padding:6px 8px;color:#334155;line-height:1.3}
+.typespec{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:18px 22px;min-width:340px}
+.typespec div{margin:4px 0;color:#0F172A}
+
+.row{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12.5px;color:#475569;margin-top:12px;text-align:center;max-width:360px;line-height:1.45}
+
+/* phone frame */
+.phone{width:360px;height:780px;border-radius:44px;background:#0F172A;padding:10px;box-shadow:0 30px 60px -20px rgba(15,23,42,.45),0 0 0 1px #1E293B inset}
+.screen{width:100%;height:100%;border-radius:35px;overflow:hidden;background:var(--bg);color:var(--on-surface);display:flex;flex-direction:column;position:relative}
+.statusbar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 24px 0 26px;font-size:12.5px;font-weight:600;flex:none}
+.statusbar .cam{width:12px;height:12px;border-radius:50%;background:#0F172A;position:absolute;left:50%;top:11px;transform:translateX(-50%)}
+.sb-icons{display:flex;gap:5px;align-items:center}
+.sb-icons i{display:block;width:15px;height:9px;border-radius:2px;background:currentColor;opacity:.85}
+.topbar{display:flex;align-items:center;gap:10px;padding:8px 16px 10px;flex:none}
+.topbar .title{font-size:22px;font-weight:600;letter-spacing:-.3px;flex:1}
+.topbar .title.sm{font-size:18px}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--on-surface-var)}
+.content{flex:1;overflow:hidden;padding:0 16px}
+.sub{font-size:13px;color:var(--on-surface-var);margin:-4px 0 12px}
+
+.badge-demo{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.6px;color:var(--demo-fg);background:var(--demo-bg);padding:4px 8px;border-radius:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:4px 8px 4px 6px;border-radius:8px;white-space:nowrap}
+.chip.auto{color:var(--auto-fg);background:var(--auto-bg)} .chip.rev{color:var(--rev-fg);background:var(--rev-bg)} .chip.appr{color:var(--appr-fg);background:var(--appr-bg)}
+.card{background:var(--surface);border:1px solid var(--outline-var);border-radius:16px;padding:14px 16px}
+.overline{font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--on-surface-var)}
+.hero{border-radius:18px;padding:18px;color:#fff;background:linear-gradient(135deg,#4F46E5 0%,#4338CA 60%,#3730A3 100%);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 70%)}
+.hero .overline{color:rgba(255,255,255,.75)}
+.hero .big{font-size:32px;font-weight:600;letter-spacing:-.6px;margin:6px 0 4px}
+.hero .meta{font-size:12.5px;color:rgba(255,255,255,.8)}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.count{background:var(--surface);border:1px solid var(--outline-var);border-radius:14px;padding:10px 10px 9px}
+.count .n{font-size:22px;font-weight:600;margin-top:6px}
+.count .l{font-size:11.5px;color:var(--on-surface-var);font-weight:500}
+.ico-tile{width:26px;height:26px;border-radius:8px;display:grid;place-items:center}
+.callout{display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--rev-bg);color:var(--rev-fg);font-weight:600;font-size:13.5px}
+.callout span{flex:1}
+.metric{display:grid;grid-template-columns:92px 1fr 36px;align-items:center;gap:8px;font-size:12.5px;margin:7px 0}
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+.sechead{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 8px}
+.sechead a{font-size:12.5px;color:var(--primary);font-weight:600;text-decoration:none}
+
+.li{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--outline-var)}
+.li:last-child{border-bottom:0}
+.avatar{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.li .mid{flex:1;min-width:0}
+.li .v{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .s{font-size:12px;color:var(--on-surface-var);margin-top:2px}
+.li .end{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.li .amt{font-weight:600;font-size:14px}
+.issues-n{font-size:11px;color:var(--error);font-weight:600}
+
+.fab{position:absolute;right:16px;bottom:92px;height:52px;padding:0 18px 0 14px;border-radius:16px;background:var(--primary);color:var(--on-primary);display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;box-shadow:0 6px 16px -4px rgba(79,70,229,.55)}
+.navbar{height:76px;flex:none;background:var(--sc);display:grid;grid-template-columns:repeat(4,1fr);padding:10px 6px 14px;border-top:1px solid var(--outline-var)}
+.nav{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:var(--on-surface-var);position:relative}
+.nav .pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+.nav.on{color:var(--on-surface)} .nav.on .pill{background:var(--primary-c);color:var(--on-primary-c)}
+.nav .dot{position:absolute;top:-2px;left:calc(50% + 8px);min-width:17px;height:17px;border-radius:9px;background:var(--error);color:#fff;font-size:10px;display:grid;place-items:center;padding:0 4px;font-weight:700}
+
+/* fake invoice paper */
+.paper{background:#fffdf8;color:#1f2937;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.15),0 8px 18px -8px rgba(0,0,0,.25);font-family:Georgia,"Times New Roman",serif;position:relative;overflow:hidden}
+.paper::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.012) 0 2px,transparent 2px 4px);pointer-events:none}
+.paper .ph{display:flex;justify-content:space-between;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:6px}
+.paper .vn{font-weight:700;color:#1e3a8a;letter-spacing:.5px}
+.paper table{width:100%;border-collapse:collapse}
+.paper th{background:#e8edf7;text-align:left;font-weight:700}
+.paper td,.paper th{padding:2px 4px;border-bottom:1px solid #e5e7eb}
+.paper .r{text-align:right}
+.paper .stamp{position:absolute;right:14px;bottom:18px;border:2px solid rgba(185,28,28,.55);color:rgba(185,28,28,.6);border-radius:50%;width:62px;height:62px;display:grid;place-items:center;font-size:8px;font-weight:700;transform:rotate(-14deg);text-align:center;line-height:1.1;font-family:var(--font)}
+
+/* detail */
+.orig{height:170px;border-radius:16px;background:var(--sc-high);padding:12px 26px;position:relative;overflow:hidden;border:1px solid var(--outline-var)}
+.orig .paper{font-size:6.2px;padding:10px;transform:rotate(-1.2deg)}
+.expand{position:absolute;right:10px;bottom:10px;width:32px;height:32px;border-radius:10px;background:rgba(15,23,42,.65);color:#fff;display:grid;place-items:center}
+.issuecard{margin-top:10px;border-radius:14px;background:var(--error-c);color:var(--on-error-c);padding:11px 13px;font-size:12.5px}
+.issuecard .h{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;margin-bottom:5px;color:var(--error)}
+.issuecard ul{list-style:none} .issuecard li{padding:2px 0 2px 14px;position:relative;line-height:1.35}
+.issuecard li::before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--error)}
+.group{margin-top:12px}
+.group .overline{margin:0 2px 6px}
+.field{display:grid;grid-template-columns:88px 1fr;gap:4px 10px;padding:9px 12px;border-radius:12px;align-items:center}
+.field + .field{margin-top:2px}
+.field .lab{font-size:12px;color:var(--on-surface-var);font-weight:500}
+.field .val{font-size:14px;font-weight:500;text-align:right}
+.field .conf{grid-column:2;display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.field .conf .bar{width:110px;height:5px}
+.field .conf span{font-size:11px;color:var(--on-surface-var);width:28px;text-align:right}
+.field.bad{background:var(--issue-f);outline:1.5px solid var(--issue-b)}
+.field .msg{grid-column:1/-1;display:flex;gap:6px;align-items:flex-start;color:var(--error);font-size:11.5px;line-height:1.35;margin-top:2px}
+.items{font-size:12.5px}
+.items .it{display:grid;grid-template-columns:1fr auto;padding:7px 12px;border-bottom:1px dashed var(--outline-var)}
+.items .it small{color:var(--on-surface-var);font-size:11.5px}
+.tot{display:flex;justify-content:space-between;padding:6px 12px;font-size:13px}
+.tot.grand{font-weight:700;font-size:16px;border-radius:12px;padding:10px 12px}
+.actions{flex:none;display:grid;grid-template-columns:1fr 1.3fr;gap:10px;padding:12px 16px 18px;background:var(--sc);border-top:1px solid var(--outline-var)}
+.btn{height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.outlined{border:1px solid var(--outline);color:var(--primary);background:var(--surface)}
+.btn.tonal{background:var(--primary-c);color:var(--on-primary-c)}
+
+/* upload */
+.drop{border:2px dashed var(--outline);border-radius:24px;background:var(--surface);padding:22px;text-align:center}
+.drop .big{width:56px;height:56px;border-radius:18px;background:var(--primary-c);color:var(--primary);display:grid;place-items:center;margin:0 auto 10px}
+.filecard{display:flex;gap:12px;align-items:center}
+.thumb{width:48px;height:60px;border-radius:6px;overflow:hidden;flex:none;background:#fffdf8;border:1px solid var(--outline-var);padding:4px}
+.thumb i{display:block;height:3px;background:#cbd5e1;margin:3px 0;border-radius:2px}
+.thumb i:first-child{background:#1e3a8a;width:70%}
+.prog{height:6px;border-radius:3px;background:var(--track);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:64%;background:var(--primary);border-radius:3px}
+.steps{margin-top:6px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0;position:relative}
+.step .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:11px;font-weight:700}
+.step.done .dot{background:var(--auto-bg);color:var(--auto-fg)}
+.step.now .dot{background:var(--primary);color:#fff;box-shadow:0 0 0 5px var(--primary-c)}
+.step.todo .dot{background:var(--sc-high);color:var(--on-surface-var)}
+.step .t{font-weight:600;font-size:14px} .step .d{font-size:12px;color:var(--on-surface-var);margin-top:2px}
+.step:not(:last-child)::after{content:"";position:absolute;left:11px;top:36px;bottom:-8px;width:2px;background:var(--outline-var)}
+
+/* edit */
+.tf{border:1px solid var(--outline);border-radius:12px;padding:7px 12px 8px;background:var(--surface);margin-top:9px;position:relative}
+.tf label{display:block;font-size:11px;color:var(--on-surface-var);font-weight:500}
+.tf .in{font-size:14.5px;margin-top:1px}
+.tf.focus{border:2px solid var(--primary);padding:6px 11px 7px} .tf.focus label{color:var(--primary)}
+.tf.err{border:1.5px solid var(--issue-b);background:var(--issue-f)}
+.tf.err label{color:var(--error)}
+.helper{font-size:11.5px;margin:4px 4px 0;display:flex;align-items:center;gap:6px;color:var(--on-surface-var)}
+.helper.err{color:var(--error)} .helper.ok{color:var(--auto-fg)}
+.sugg{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:11.5px;font-weight:600;color:var(--primary);background:var(--primary-c);padding:3px 8px;border-radius:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.three{display:grid;grid-template-columns:.7fr 1fr 1.1fr;gap:6px}
+.licard{border:1px solid var(--outline-var);border-radius:14px;padding:4px 10px 10px;margin-top:8px;background:var(--sc-low)}
+
+/* review */
+.rcard{background:var(--surface);border:1px solid var(--outline-var);border-radius:16px;padding:13px 14px;margin-bottom:10px}
+.rcard .top{display:flex;justify-content:space-between;gap:8px}
+.rcard .v{font-weight:600;font-size:14.5px} .rcard .s{font-size:12px;color:var(--on-surface-var);margin-top:2px}
+.rcard ul{list-style:none;margin-top:9px;font-size:12px}
+.rcard li{display:flex;gap:6px;align-items:flex-start;padding:2px 0;color:var(--on-surface)}
+.rcard li svg{color:var(--error);margin-top:1px}
+.rcard .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.lowconf{font-size:11px;font-weight:600;color:var(--c-lo);background:var(--issue-f);border-radius:8px;padding:3px 7px}
+.link{font-size:13px;font-weight:600;color:var(--primary);display:flex;align-items:center;gap:2px}
+
+/* browser */
+.browser{width:1280px;border-radius:14px;overflow:hidden;box-shadow:0 30px 70px -25px rgba(15,23,42,.45);background:#fff;border:1px solid #CBD5E1}
+.chrome{height:44px;background:#E9EDF3;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid #CBD5E1}
+.lights{display:flex;gap:7px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.url{flex:1;max-width:560px;height:28px;border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:#475569;gap:8px}
+.tab{background:#fff;height:32px;margin-top:12px;border-radius:9px 9px 0 0;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500}
+.web{display:flex;height:820px;background:var(--bg);color:var(--on-surface)}
+.rail{width:88px;background:var(--sc-low);border-right:1px solid var(--outline-var);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:6px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#4F46E5,#3730A3);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;margin-bottom:12px}
+.railfab{width:56px;height:56px;border-radius:16px;background:var(--primary-c);color:var(--on-primary-c);display:grid;place-items:center;margin-bottom:16px}
+.rail .nav{margin:6px 0}
+.rail .spacer{flex:1}
+.listpane{width:400px;border-right:1px solid var(--outline-var);display:flex;flex-direction:column;background:var(--surface)}
+.listpane .hd{padding:22px 20px 10px}
+.listpane .hd h3{font-size:22px;font-weight:600;letter-spacing:-.3px;display:flex;align-items:center;gap:10px}
+.filters{display:flex;gap:6px;padding:0 20px 12px;flex-wrap:wrap}
+.fchip{font-size:12.5px;font-weight:500;padding:6px 11px;border-radius:8px;border:1px solid var(--outline);color:var(--on-surface-var)}
+.fchip.on{background:var(--primary-c);border-color:transparent;color:var(--on-primary-c);font-weight:600}
+.wli{display:flex;gap:12px;align-items:center;padding:13px 20px;border-left:3px solid transparent}
+.wli.sel{background:var(--primary-c);border-left-color:var(--primary)}
+.wli .mid{flex:1;min-width:0}
+.detailpane{flex:1;display:flex;flex-direction:column;min-width:0}
+.dhead{padding:20px 28px 14px;display:flex;align-items:flex-start;gap:16px;border-bottom:1px solid var(--outline-var);background:var(--surface)}
+.dhead h2{font-size:22px;font-weight:600;letter-spacing:-.3px}
+.dhead .s{font-size:13px;color:var(--on-surface-var);margin-top:3px}
+.dbody{flex:1;display:grid;grid-template-columns:44% 56%;min-height:0}
+.imgcol{padding:22px;background:var(--sc);border-right:1px solid var(--outline-var);display:flex;flex-direction:column;gap:10px}
+.imgcol .paper{font-size:9.5px;padding:20px;flex:1}
+.imgmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--on-surface-var)}
+.fieldcol{padding:18px 26px;overflow:hidden}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+.tbl th{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--on-surface-var);text-align:left;font-weight:700;padding:6px 8px;border-bottom:1px solid var(--outline-var)}
+.tbl td{padding:8px;border-bottom:1px solid var(--outline-var)}
+.tbl .r{text-align:right}
+.webactions{display:flex;gap:10px;justify-content:flex-end;padding:14px 28px;border-top:1px solid var(--outline-var);background:var(--surface)}
+.webactions .btn{padding:0 20px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px}
+.fgrid .field{grid-template-columns:72px minmax(0,1fr)}
+.fgrid .field .conf .bar{width:90px}
+.dbody{grid-template-columns:minmax(0,44%) minmax(0,56%)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#334155;margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: Material Icons path data (Apache-2.0), same as docs/frontend-design.md §1.5 -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M3,13h2v-2H3v2zM3,17h2v-2H3v2zM3,9h2V7H3v2zM7,13h14v-2H7v2zM7,17h14v-2H7v2zM7,7v2h14V7H7z"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><path d="M19,3H4.99c-1.11,0 -1.98,0.89 -1.98,2L3,19c0,1.1 0.88,2 1.99,2H19c1.1,0 2,-0.9 2,-2V5c0,-1.11 -0.9,-2 -2,-2zM19,15h-4c0,1.66 -1.35,3 -3,3s-3,-1.34 -3,-3H4.99V5H19v10z"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M9,16h6v-6h4l-7,-7 -7,7h4zM5,18h14v2H5z"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M9,2L7.17,4H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2h-3.17L15,2H9zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,8.8a3.2,3.2 0,1 0,0 6.4a3.2,3.2 0,1 0,0 -6.4z"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M14,2H6c-1.1,0 -1.99,0.9 -1.99,2L4,20c0,1.1 0.89,2 1.99,2H18c1.1,0 2,-0.9 2,-2V8l-6,-6zM16,18H8v-2h8v2zM16,14H8v-2h8v2zM13,9V3.5L18.5,9H13z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z"/></symbol>
+  <symbol id="err" viewBox="0 0 24 24"><path d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM13,17h-2v-2h2v2zM13,13h-2V7h2v6z"/></symbol>
+  <symbol id="auto" viewBox="0 0 24 24"><path d="M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z"/></symbol>
+  <symbol id="add" viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol>
+  <symbol id="del" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z"/></symbol>
+</svg>
+
+<h1 class="page">InvoiceAI — UI mockups</h1>
+<p class="lede">High-fidelity look for owner approval. Kotlin Compose Multiplatform, Material 3 with the "Ledger" palette, Inter + JetBrains Mono,
+tabular figures and Indian digit grouping. Phone frames = Android (compact, bottom bar). Browser frame = Web/Wasm at ≥ 840 dp (navigation rail +
+list-detail, original invoice beside extracted fields). Sample data is fictional. Spec: <code>docs/frontend-design.md</code>.</p>
+
+<h2 class="sec">Design tokens</h2>
+<div class="tokens">
+  <div class="swatches">
+    <div class="sw"><b style="background:#4F46E5"></b><span>primary<br>#4F46E5</span></div>
+    <div class="sw"><b style="background:#E0E7FF"></b><span>primaryContainer<br>#E0E7FF</span></div>
+    <div class="sw"><b style="background:#0F766E"></b><span>secondary<br>#0F766E</span></div>
+    <div class="sw"><b style="background:#DC2626"></b><span>error / issue<br>#DC2626</span></div>
+    <div class="sw"><b style="background:#F7F8FA"></b><span>background<br>#F7F8FA</span></div>
+    <div class="sw"><b style="background:#0F172A"></b><span>onSurface<br>#0F172A</span></div>
+    <div class="sw"><b style="background:#0B0F17"></b><span>bg (dark)<br>#0B0F17</span></div>
+    <div class="sw"><b style="background:#A5B4FC"></b><span>primary (dark)<br>#A5B4FC</span></div>
+    <div class="sw"><b style="background:#D1FAE5;border-bottom:6px solid #047857"></b><span>auto_approved<br>#047857 / #D1FAE5</span></div>
+    <div class="sw"><b style="background:#FEF3C7;border-bottom:6px solid #B45309"></b><span>needs_review<br>#B45309 / #FEF3C7</span></div>
+    <div class="sw"><b style="background:#DBEAFE;border-bottom:6px solid #1D4ED8"></b><span>approved<br>#1D4ED8 / #DBEAFE</span></div>
+    <div class="sw"><b style="background:#EDE9FE;border-bottom:6px solid #7C3AED"></b><span>demo badge<br>#7C3AED / #EDE9FE</span></div>
+    <div class="sw"><b style="background:#10B981"></b><span>conf ≥ 0.85<br>#10B981</span></div>
+    <div class="sw"><b style="background:#F59E0B"></b><span>conf 0.70–0.85<br>#F59E0B</span></div>
+    <div class="sw"><b style="background:#EF4444"></b><span>conf &lt; 0.70<br>#EF4444</span></div>
+    <div class="sw"><b style="background:#FEF2F2;outline:1.5px solid #DC2626;outline-offset:-1.5px"></b><span>issue field<br>#FEF2F2 + #DC2626</span></div>
+  </div>
+  <div class="typespec">
+    <div class="overline" style="color:#475569">Inter · tabular numbers</div>
+    <div class="num" style="font-size:34px;font-weight:600;letter-spacing:-.5px">₹1,84,250.50</div>
+    <div style="font-size:22px;font-weight:600">headlineSmall · Review queue</div>
+    <div style="font-size:16px;font-weight:600">titleMedium · Kaveri Electricals</div>
+    <div style="font-size:14px">bodyMedium · Sum of line items doesn't match subtotal.</div>
+    <div style="font-size:12px;font-weight:500;color:#475569">labelMedium · Invoice date</div>
+    <div class="mono" style="font-size:13px">mono · 29AAGFK4821M1ZQ · KE/24-25/1182</div>
+    <div style="font-size:12px;color:#475569;margin-top:8px">Radii: chips 8 · fields/buttons 12 · cards 16 · sheets/drop zone 24 · 4 dp spacing grid</div>
+  </div>
+</div>
+
+<h2 class="sec">Android (compact)</h2>
+<div class="row">
+
+<!-- 1. DASHBOARD -->
+<div>
+<div class="phone"><div class="screen">
+  <div class="statusbar"><span>9:41</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="title">InvoiceAI</div><span class="badge-demo">DEMO</span><div class="iconbtn"><svg class="i"><use href="#refresh"/></svg></div></div>
+  <div class="content">
+    <div class="sub">Overview · 22 Dec 2026</div>
+    <div class="hero">
+      <div class="overline">Total processed (INR)</div>
+      <div class="big num">₹1,84,250.50</div>
+      <div class="meta num">11 invoices · + USD 1,200.00 (1)</div>
+    </div>
+    <div class="counts">
+      <div class="count"><div class="ico-tile" style="background:var(--auto-bg);color:var(--auto-fg)"><svg class="i s"><use href="#auto"/></svg></div><div class="n num">7</div><div class="l">Auto-approved</div></div>
+      <div class="count"><div class="ico-tile" style="background:var(--rev-bg);color:var(--rev-fg)"><svg class="i s"><use href="#warn"/></svg></div><div class="n num">3</div><div class="l">Needs review</div></div>
+      <div class="count"><div class="ico-tile" style="background:var(--appr-bg);color:var(--appr-fg)"><svg class="i s"><use href="#check"/></svg></div><div class="n num">2</div><div class="l">Approved</div></div>
+    </div>
+    <div class="callout"><svg class="i"><use href="#warn"/></svg><span>3 invoices need your review</span><svg class="i"><use href="#chev"/></svg></div>
+    <div class="card" style="margin-top:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between"><div class="overline">Model quality · latest eval</div><div style="font-size:11px;color:var(--on-surface-var)" class="num">avg 2.8 s</div></div>
+      <div class="metric"><span>Field accuracy</span><div class="bar"><i style="width:93%;background:var(--c-hi)"></i></div><b class="num">93%</b></div>
+      <div class="metric"><span>Line-item F1</span><div class="bar"><i style="width:89%;background:var(--c-hi)"></i></div><b class="num">89%</b></div>
+      <div class="metric"><span>Routing</span><div class="bar"><i style="width:95%;background:var(--c-hi)"></i></div><b class="num">95%</b></div>
+      <div style="font-size:11px;color:var(--on-surface-var);margin-top:4px"><span class="mono">gemini-flash</span> · 20 invoices · 22 Dec 2026, 08:00 UTC</div>
+    </div>
+    <div class="sechead"><div class="overline">Recent</div><a>See all</a></div>
+    <div class="li"><div class="avatar" style="background:#E0E7FF;color:#3730A3">KE</div><div class="mid"><div class="v">Kaveri Electricals</div><div class="s"><span class="mono">KE/24-25/1182</span> · 18 Dec</div></div><div class="end"><div class="amt num">₹50,150.00</div><span class="chip auto"><svg class="i xs"><use href="#auto"/></svg>Auto</span></div></div>
+    <div class="li"><div class="avatar" style="background:#FEF3C7;color:#92400E">BO</div><div class="mid"><div class="v">Blue Ocean Supplies</div><div class="s"><span class="mono">BOS-0087</span> · 01 Dec</div></div><div class="end"><div class="amt num">₹2,630.00</div><span class="chip rev"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+  </div>
+  <div class="fab"><svg class="i"><use href="#upload"/></svg>Upload</div>
+  <div class="navbar">
+    <div class="nav on"><div class="pill"><svg class="i"><use href="#home"/></svg></div>Home</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#list"/></svg></div>Invoices</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#inbox"/></svg></div><span class="dot">3</span>Review</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div>
+  </div>
+</div></div>
+<div class="cap"><b>Home / Dashboard</b> — GET /stats + GET /invoices?limit=5. DEMO badge from /health. Count cards open filtered lists.</div>
+</div>
+
+<!-- 2. UPLOAD / PROCESSING -->
+<div>
+<div class="phone"><div class="screen">
+  <div class="statusbar"><span>9:42</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="iconbtn" style="color:var(--on-surface)"><svg class="i"><use href="#back"/></svg></div><div class="title sm">Upload invoice</div><span class="badge-demo">DEMO</span></div>
+  <div class="content">
+    <div class="drop" style="padding:18px;opacity:.55">
+      <div class="big"><svg class="i l"><use href="#upload"/></svg></div>
+      <div style="font-weight:600">Choose a file</div>
+      <div style="font-size:12px;color:var(--on-surface-var);margin-top:3px">PNG, JPG, WEBP or PDF · max 10 MB</div>
+    </div>
+    <div class="btn outlined" style="margin-top:10px;opacity:.55"><svg class="i"><use href="#camera"/></svg>Take a photo</div>
+
+    <div class="card" style="margin-top:16px;border-color:var(--primary-c)">
+      <div class="filecard">
+        <div class="thumb"><i></i><i></i><i></i><i style="width:60%"></i><i></i><i style="width:40%"></i></div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:14px">kaveri_1182.jpg</div>
+          <div style="font-size:12px;color:var(--on-surface-var)" class="num">412 KB · image/jpeg</div>
+          <div class="prog"><i style="width:100%;background:var(--auto-fg)"></i></div>
+        </div>
+      </div>
+      <div class="steps">
+        <div class="step done"><div class="dot"><svg class="i xs"><use href="#check"/></svg></div><div><div class="t">Uploaded</div><div class="d num">412 KB sent</div></div></div>
+        <div class="step now"><div class="dot">2</div><div><div class="t">Extracting fields</div><div class="d">Vision model reads vendor, GSTIN, line items…</div></div></div>
+        <div class="step todo"><div class="dot">3</div><div><div class="t" style="color:var(--on-surface-var)">Validating</div><div class="d">GST math · totals · GSTIN format · dates</div></div></div>
+        <div class="step todo"><div class="dot">4</div><div><div class="t" style="color:var(--on-surface-var)">Routing</div><div class="d">Auto-approve or send to review</div></div></div>
+      </div>
+      <div class="btn outlined" style="margin-top:8px;height:40px;color:var(--on-surface-var)">Cancel</div>
+    </div>
+    <div style="font-size:11.5px;color:var(--on-surface-var);margin-top:12px;line-height:1.45;padding:0 4px">Tip: lay the invoice flat in good light and keep all four corners in frame.</div>
+  </div>
+</div></div>
+<div class="cap"><b>Upload → Processing</b> — POST /invoices (multipart <code>file</code>). Upload % is real on Android (Ktor onUpload); indeterminate bar on web (fetch gives no upload progress). Later steps never complete before the 201 arrives.</div>
+</div>
+
+<!-- 3. DETAIL needs_review -->
+<div>
+<div class="phone"><div class="screen">
+  <div class="statusbar"><span>9:43</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="iconbtn" style="color:var(--on-surface)"><svg class="i"><use href="#back"/></svg></div><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Blue Ocean Supplies</div><div class="mono" style="font-size:11.5px;color:var(--on-surface-var)">BOS-0087</div></div><span class="chip rev"><svg class="i xs"><use href="#warn"/></svg>Needs review</span></div>
+  <div class="content" style="padding-bottom:8px">
+    <div class="orig">
+      <div class="paper">
+        <div class="ph"><div><div class="vn" style="font-size:9px">BLUE OCEAN SUPPLIES</div>14, 2nd Cross, Indiranagar, Bengaluru 560038<br>GSTIN: 29AABCB1234C1Z5</div><div style="text-align:right"><b style="font-size:8px">TAX INVOICE</b><br>No: BOS-0087<br>Date: 01/12/2026</div></div>
+        <table><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+        <tr><td>Office chair</td><td class="r">3</td><td class="r">400.00</td><td class="r">1,200.00</td></tr>
+        <tr><td>Desk lamp</td><td class="r">1</td><td class="r">800.00</td><td class="r">800.00</td></tr>
+        <tr><td></td><td></td><td class="r">CGST+SGST 18%</td><td class="r">360.00</td></tr>
+        <tr><td></td><td></td><td class="r"><b>TOTAL</b></td><td class="r"><b>2,630.00</b></td></tr></table>
+      </div>
+      <div class="expand"><svg class="i s"><use href="#expand"/></svg></div>
+    </div>
+    <div class="issuecard">
+      <div class="h"><svg class="i s"><use href="#err"/></svg>2 issues need attention</div>
+      <ul><li class="num">Total: subtotal (2000.00) + tax (360.00) = 2360.00, but total is 2630.00</li><li>GSTIN: model confidence 0.55 (threshold 0.70)</li></ul>
+    </div>
+    <div class="group"><div class="overline">Vendor</div>
+      <div class="field"><div class="lab">Name</div><div class="val">Blue Ocean Supplies</div><div class="conf"><div class="bar"><i style="width:94%;background:var(--c-hi)"></i></div><span class="num">94%</span></div></div>
+      <div class="field bad"><div class="lab">GSTIN</div><div class="val mono" style="font-size:13px">29AABCB1234C1Z5</div><div class="conf"><div class="bar"><i style="width:55%;background:var(--c-lo)"></i></div><span class="num" style="color:var(--c-lo);font-weight:600">55%</span></div>
+        <div class="msg"><svg class="i xs"><use href="#err"/></svg>Model confidence for vendor_gstin is 0.55 (threshold 0.70)</div></div>
+    </div>
+    <div class="group"><div class="overline">Totals</div>
+      <div class="tot num"><span>Subtotal</span><span>₹2,000.00</span></div>
+      <div class="tot num"><span>Tax (GST)</span><span>₹360.00</span></div>
+      <div class="field bad" style="grid-template-columns:1fr auto"><div style="font-weight:700">Total</div><div class="num" style="font-weight:700;font-size:16px">₹2,630.00</div>
+        <div class="msg"><svg class="i xs"><use href="#err"/></svg><span class="num">2,000.00 + 360.00 = 2,360.00 ≠ 2,630.00</span></div></div>
+    </div>
+  </div>
+  <div class="actions"><div class="btn outlined"><svg class="i s"><use href="#edit"/></svg>Edit</div><div class="btn filled"><svg class="i s"><use href="#check"/></svg>Approve</div></div>
+</div></div>
+<div class="cap"><b>Invoice detail</b> — GET /invoices/{id}, image from /invoices/{id}/file. Red outline + message on every field with an issue; bars show field_confidence.</div>
+</div>
+
+<!-- 4. EDIT -->
+<div>
+<div class="phone"><div class="screen">
+  <div class="statusbar"><span>9:44</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="iconbtn" style="color:var(--on-surface)"><svg class="i"><use href="#close"/></svg></div><div class="title sm">Edit BOS-0087</div><div class="btn tonal" style="height:36px;padding:0 14px;font-size:13px">Save</div></div>
+  <div class="content">
+    <div class="tf"><label>Vendor name</label><div class="in">Blue Ocean Supplies</div></div>
+    <div class="tf"><label>GSTIN</label><div class="in mono">29AABCB1234C1Z5</div></div>
+    <div class="helper ok"><svg class="i xs"><use href="#check"/></svg>Valid GSTIN format</div>
+    <div class="two"><div class="tf"><label>Invoice no.</label><div class="in mono">BOS-0087</div></div><div class="tf"><label>Date</label><div class="in num">2026-12-01</div></div></div>
+    <div class="group"><div class="overline">Line items</div>
+      <div class="licard"><div class="tf" style="background:transparent;border:0;padding:6px 2px 0;margin:0;display:flex;justify-content:space-between"><div><label>Description</label><div class="in">Office chair</div></div><svg class="i s" style="color:var(--on-surface-var)"><use href="#del"/></svg></div>
+        <div class="three"><div class="tf"><label>Qty</label><div class="in num">3</div></div><div class="tf"><label>Rate</label><div class="in num">400.00</div></div><div class="tf"><label>Amount</label><div class="in num">1,200.00</div></div></div></div>
+      <div style="display:flex;gap:6px;align-items:center;color:var(--primary);font-weight:600;font-size:13px;margin:10px 4px"><svg class="i s"><use href="#add"/></svg>Add line item</div>
+    </div>
+    <div class="two"><div class="tf"><label>Subtotal</label><div class="in num">2,000.00</div></div><div class="tf"><label>Tax (GST)</label><div class="in num">360.00</div></div></div>
+    <div class="helper ok"><svg class="i xs"><use href="#check"/></svg><span class="num">Σ line items = 2,000.00</span></div>
+    <div class="tf focus err"><label>Total</label><div class="in num">2,630.00<span style="display:inline-block;width:1.5px;height:16px;background:var(--primary);vertical-align:-3px;margin-left:1px"></span></div></div>
+    <div class="helper err"><svg class="i xs"><use href="#err"/></svg><span class="num">subtotal + tax = 2,360.00</span><span class="sugg">Use 2,360.00</span></div>
+  </div>
+  <div class="actions"><div class="btn outlined">Save</div><div class="btn filled"><svg class="i s"><use href="#check"/></svg>Save &amp; approve</div></div>
+</div></div>
+<div class="cap"><b>Edit + Approve</b> — cropped: one card per line item (Desk lamp card below). Live hints mirror backend rules (non-authoritative); "Use 2,360.00" quick-fix. Save = PATCH (changed keys only), then POST /approve.</div>
+</div>
+
+<!-- 5. REVIEW QUEUE dark -->
+<div>
+<div class="phone dark"><div class="screen">
+  <div class="statusbar"><span>9:45</span><div class="cam" style="background:#000"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="title">Review queue</div><span class="badge-demo">DEMO</span></div>
+  <div class="content">
+    <div class="sub">3 open · oldest first</div>
+    <div class="rcard">
+      <div class="top"><div><div class="v">Annapurna Caterers</div><div class="s"><span class="mono">AC/1207</span> · 28 Nov 2026</div></div><div style="text-align:right"><div class="num" style="font-weight:600">₹18,880.00</div><span class="chip rev" style="margin-top:4px"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+      <ul><li><svg class="i xs"><use href="#err"/></svg><span class="num">Line 2: 12 × 450.00 = 5,400.00, but amount is 4,500.00</span></li><li><svg class="i xs"><use href="#err"/></svg>Sum of line items doesn't match subtotal</li></ul>
+      <div class="foot"><span class="lowconf num">Line items 81%</span><span class="link">Review<svg class="i s"><use href="#chev"/></svg></span></div>
+    </div>
+    <div class="rcard">
+      <div class="top"><div><div class="v">Blue Ocean Supplies</div><div class="s"><span class="mono">BOS-0087</span> · 01 Dec 2026</div></div><div style="text-align:right"><div class="num" style="font-weight:600">₹2,630.00</div><span class="chip rev" style="margin-top:4px"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+      <ul><li><svg class="i xs"><use href="#err"/></svg><span class="num">Total: 2000.00 + 360.00 = 2360.00 ≠ 2630.00</span></li><li><svg class="i xs"><use href="#err"/></svg>GSTIN confidence 0.55 (threshold 0.70)</li></ul>
+      <div class="foot"><span class="lowconf num">GSTIN 55%</span><span class="link">Review<svg class="i s"><use href="#chev"/></svg></span></div>
+    </div>
+    <div class="rcard">
+      <div class="top"><div><div class="v">Shree Ganesh Transport</div><div class="s"><span class="mono">SGT-2026-441</span> · 31 Dec 2026</div></div><div style="text-align:right"><div class="num" style="font-weight:600">₹9,440.00</div><span class="chip rev" style="margin-top:4px"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+      <ul><li><svg class="i xs"><use href="#err"/></svg>Invoice date 2026-12-31 is in the future</li><li><svg class="i xs"><use href="#err"/></svg>GSTIN 24ABHPS5521K1Z is not a valid format</li></ul>
+      <div class="foot"><span></span><span class="link">Review<svg class="i s"><use href="#chev"/></svg></span></div>
+    </div>
+  </div>
+  <div class="navbar">
+    <div class="nav"><div class="pill"><svg class="i"><use href="#home"/></svg></div>Home</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#list"/></svg></div>Invoices</div>
+    <div class="nav on"><div class="pill"><svg class="i"><use href="#inbox"/></svg></div><span class="dot">3</span>Review</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div>
+  </div>
+</div></div>
+<div class="cap"><b>Review queue (dark theme)</b> — GET /invoices?status=needs_review. Each card shows the first issues and the weakest confidence.</div>
+</div>
+
+</div>
+
+<h2 class="sec">Web / Wasm (expanded ≥ 840 dp) — Review, list-detail</h2>
+<div class="browser">
+  <div class="chrome">
+    <div class="lights"><i style="background:#F87171"></i><i style="background:#FBBF24"></i><i style="background:#34D399"></i></div>
+    <div class="tab"><div class="logo" style="width:16px;height:16px;border-radius:4px;font-size:9px;margin:0">₹</div>InvoiceAI — Review</div>
+    <div class="url">localhost:8080/#review</div>
+  </div>
+  <div class="web">
+    <div class="rail">
+      <div class="logo">₹</div>
+      <div class="railfab"><svg class="i l"><use href="#upload"/></svg></div>
+      <div class="nav"><div class="pill"><svg class="i"><use href="#home"/></svg></div>Home</div>
+      <div class="nav"><div class="pill"><svg class="i"><use href="#list"/></svg></div>Invoices</div>
+      <div class="nav on"><div class="pill"><svg class="i"><use href="#inbox"/></svg></div><span class="dot">3</span>Review</div>
+      <div class="nav"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div>
+      <div class="spacer"></div>
+      <span class="badge-demo">DEMO</span>
+    </div>
+
+    <div class="listpane">
+      <div class="hd"><h3>Review queue <span class="chip rev">3 open</span></h3><div class="sub" style="margin:6px 0 0">Oldest first · fix fields, then approve</div></div>
+            <div class="wli"><div class="avatar" style="background:#FCE7F3;color:#9D174D">AC</div><div class="mid"><div class="v" style="font-weight:600;font-size:14px">Annapurna Caterers</div><div class="s" style="font-size:12px;color:var(--on-surface-var)"><span class="mono">AC/1207</span> · 28 Nov · <span class="issues-n">2 issues</span></div></div><div class="end" style="text-align:right"><div class="num" style="font-weight:600;font-size:14px">₹18,880.00</div></div></div>
+      <div class="wli sel"><div class="avatar" style="background:#FEF3C7;color:#92400E">KE</div><div class="mid"><div class="v" style="font-weight:600;font-size:14px">Kaveri Electricals</div><div class="s" style="font-size:12px;color:var(--on-surface-var)"><span class="mono">KE/24-25/1190</span> · 30 Nov · <span class="issues-n">2 issues</span></div></div><div class="num" style="font-weight:600;font-size:14px">₹50,150.00</div></div>
+      <div class="wli"><div class="avatar" style="background:#DCFCE7;color:#166534">SG</div><div class="mid"><div class="v" style="font-weight:600;font-size:14px">Shree Ganesh Transport</div><div class="s" style="font-size:12px;color:var(--on-surface-var)"><span class="mono">SGT-2026-441</span> · 31 Dec · <span class="issues-n">2 issues</span></div></div><div class="num" style="font-weight:600;font-size:14px">₹9,440.00</div></div>
+    </div>
+
+    <div class="detailpane">
+      <div class="dhead">
+        <div style="flex:1"><h2>Kaveri Electricals</h2><div class="s"><span class="mono">KE/24-25/1190</span> · 30 Nov 2026 · uploaded 22 Dec 2026, 09:58 UTC</div></div>
+        <span class="chip rev" style="font-size:12.5px;padding:6px 10px"><svg class="i s"><use href="#warn"/></svg>Needs review</span>
+      </div>
+      <div class="dbody">
+        <div class="imgcol">
+          <div class="overline">Original</div>
+          <div class="paper">
+            <div class="ph"><div><div class="vn" style="font-size:14px">KAVERI ELECTRICALS</div>No. 48, SP Road, Bengaluru 560002<br>GSTIN: 29AAGFK4821M1ZQ · Ph: 080-2222 1190</div><div style="text-align:right"><b style="font-size:11px">TAX INVOICE</b><br>Invoice No: KE/24-25/1190<br>Date: 30-11-2026</div></div>
+            <div style="margin:6px 0 8px">Bill to: <b>Reva Interiors Pvt Ltd</b>, Koramangala, Bengaluru</div>
+            <table>
+              <tr><th>#</th><th>Description</th><th>HSN</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+              <tr><td>1</td><td>Havells 1.5 sq mm FR wire (90 m)</td><td>8544</td><td class="r">10</td><td class="r">1,850.00</td><td class="r">18,500.00</td></tr>
+              <tr><td>2</td><td>Anchor Roma 6A switch</td><td>8536</td><td class="r">120</td><td class="r">95.00</td><td class="r">11,400.00</td></tr>
+              <tr><td>3</td><td>Philips 12W LED panel</td><td>9405</td><td class="r">30</td><td class="r">420.00</td><td class="r">12,600.00</td></tr>
+              <tr><td></td><td></td><td></td><td></td><td class="r">Taxable</td><td class="r">42,500.00</td></tr>
+              <tr><td></td><td></td><td></td><td></td><td class="r">CGST 9%</td><td class="r">3,825.00</td></tr>
+              <tr><td></td><td></td><td></td><td></td><td class="r">SGST 9%</td><td class="r">3,825.00</td></tr>
+              <tr><td></td><td></td><td></td><td></td><td class="r"><b>Grand Total</b></td><td class="r"><b>50,150.00</b></td></tr>
+            </table>
+            <div style="margin-top:10px;font-style:italic">Rupees Fifty Thousand One Hundred Fifty Only</div>
+            <div class="stamp">KAVERI<br>ELECTRICALS<br>PAID</div>
+          </div>
+          <div class="imgmeta"><span>kaveri_1190.jpg · image/jpeg</span><span><span class="mono">fake</span> · 61 ms</span></div>
+        </div>
+        <div class="fieldcol">
+          <div class="issuecard" style="margin-top:0">
+            <div class="h"><svg class="i s"><use href="#err"/></svg>2 issues need attention</div>
+            <ul><li class="num">Line 2 amount: 120 × 95.00 = 11,400.00, but amount is 1,140.00</li><li class="num">Subtotal: sum of line items (32,240.00) ≠ subtotal (42,500.00)</li></ul>
+          </div>
+          <div class="group"><div class="overline">Vendor &amp; invoice</div>
+            <div class="fgrid">
+              <div class="field"><div class="lab">Vendor</div><div class="val">Kaveri Electricals</div><div class="conf"><div class="bar"><i style="width:97%;background:var(--c-hi)"></i></div><span class="num">97%</span></div></div>
+              <div class="field"><div class="lab">GSTIN</div><div class="val mono" style="font-size:13px">29AAGFK4821M1ZQ</div><div class="conf"><div class="bar"><i style="width:91%;background:var(--c-hi)"></i></div><span class="num">91%</span></div></div>
+              <div class="field"><div class="lab">Invoice no.</div><div class="val mono" style="font-size:13px">KE/24-25/1190</div><div class="conf"><div class="bar"><i style="width:95%;background:var(--c-hi)"></i></div><span class="num">95%</span></div></div>
+              <div class="field"><div class="lab">Date</div><div class="val num">30 Nov 2026</div><div class="conf"><div class="bar"><i style="width:78%;background:var(--c-mid)"></i></div><span class="num">78%</span></div></div>
+            </div>
+          </div>
+          <div class="group"><div class="overline" style="display:flex;justify-content:space-between">Line items <span class="num" style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--c-mid)">confidence 82%</span></div>
+            <table class="tbl num">
+              <tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+              <tr><td>Havells 1.5 sq mm FR wire (90 m)</td><td class="r">10</td><td class="r">1,850.00</td><td class="r">18,500.00</td></tr>
+              <tr style="background:var(--issue-f)"><td>Anchor Roma 6A switch</td><td class="r">120</td><td class="r">95.00</td><td class="r" style="outline:1.5px solid var(--issue-b);outline-offset:-3px;border-radius:6px;color:var(--error);font-weight:700">1,140.00</td></tr>
+              <tr style="background:var(--issue-f)"><td colspan="4" style="color:var(--error);font-size:12px;padding-top:0"><svg class="i xs" style="vertical-align:-2px"><use href="#err"/></svg> Line 2: quantity (120) x unit_price (95.00) = 11400.00, but amount is 1140.00</td></tr>
+              <tr><td>Philips 12W LED panel</td><td class="r">30</td><td class="r">420.00</td><td class="r">12,600.00</td></tr>
+            </table>
+          </div>
+          <div class="group" style="max-width:420px;margin-left:auto">
+            <div class="field bad" style="grid-template-columns:1fr auto"><div class="lab" style="color:var(--on-surface)">Subtotal</div><div class="num" style="font-weight:600">₹42,500.00</div><div class="msg"><svg class="i xs"><use href="#err"/></svg><span class="num">Σ line items = ₹32,240.00</span></div></div>
+            <div class="tot num"><span>Tax (GST)</span><span>₹7,650.00</span></div>
+            <div class="tot grand num" style="background:var(--sc)"><span>Total</span><span>₹50,150.00</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="webactions">
+        <div class="btn outlined" style="margin-right:auto;color:var(--on-surface-var);border-color:var(--outline-var)">Open original</div>
+        <div class="btn outlined"><svg class="i s"><use href="#edit"/></svg>Edit fields</div>
+        <div class="btn filled"><svg class="i s"><use href="#check"/></svg>Approve</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <span><span class="chip auto"><svg class="i xs"><use href="#auto"/></svg>Auto-approved</span> every rule passed on upload</span>
+  <span><span class="chip rev"><svg class="i xs"><use href="#warn"/></svg>Needs review</span> at least one issue</span>
+  <span><span class="chip appr"><svg class="i xs"><use href="#check"/></svg>Approved</span> a human signed off</span>
+  <span><span class="badge-demo">DEMO</span> backend runs the fake model (no API key)</span>
+</div>
+
+<h2 class="sec">Web — Upload (drag active)</h2>
+<div class="browser" style="width:900px">
+  <div class="chrome"><div class="lights"><i style="background:#F87171"></i><i style="background:#FBBF24"></i><i style="background:#34D399"></i></div><div class="url">localhost:8080/#upload</div></div>
+  <div class="web" style="height:420px">
+    <div class="rail"><div class="logo">₹</div><div class="railfab" style="background:var(--primary);color:#fff"><svg class="i l"><use href="#upload"/></svg></div>
+      <div class="nav"><div class="pill"><svg class="i"><use href="#home"/></svg></div>Home</div><div class="nav"><div class="pill"><svg class="i"><use href="#list"/></svg></div>Invoices</div><div class="nav"><div class="pill"><svg class="i"><use href="#inbox"/></svg></div><span class="dot">3</span>Review</div><div class="nav"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div></div>
+    <div style="flex:1;padding:28px 40px">
+      <div style="font-size:22px;font-weight:600;letter-spacing:-.3px">Upload invoice</div>
+      <div class="sub" style="margin:4px 0 18px">We extract vendor, GSTIN, line items and totals, then check the GST math.</div>
+      <div class="drop" style="border-color:var(--primary);background:var(--primary-c);padding:46px">
+        <div class="big" style="background:var(--primary);color:#fff"><svg class="i l"><use href="#upload"/></svg></div>
+        <div style="font-weight:600;font-size:17px;color:var(--on-primary-c)">Drop to upload <span class="mono" style="font-size:14px">zenith_dec.pdf</span></div>
+        <div style="font-size:13px;color:var(--on-primary-c);opacity:.8;margin-top:4px">PNG, JPG, WEBP or PDF (first page) · max 10 MB</div>
+        <div class="btn outlined" style="display:inline-flex;margin-top:16px;padding:0 18px;height:40px">Browse files</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,41 @@
+# contract/
+
+`openapi.yaml` (OpenAPI 3.1, API version 1.0.0) is the single source of truth for
+the JSON exchanged between `backend/` (FastAPI) and `app/` (Kotlin Compose
+Multiplatform). `examples/*.json` are sample payloads that validate against it.
+Example numbers are illustrative only; real eval numbers come from `evals/`.
+
+## Conventions
+- JSON keys are **snake_case** everywhere. Kotlin: `@SerialName("vendor_gstin") val vendorGstin`.
+  Python: Pydantic/SQLModel field names are already snake_case; no aliases.
+- Enums are lowercase snake_case strings (`needs_review`, `total_mismatch`).
+- Money = JSON number rounded to 2 dp (Kotlin `Double`, Python `Decimal` -> float on output).
+- `invoice_date` = `yyyy-mm-dd`; timestamps = ISO 8601 UTC with `Z`.
+- Ids = UUID v4 strings.
+- Nullable fields are always present with `null` (never omitted) in responses.
+  Kotlin: declare `T? = null`; decode with `Json { ignoreUnknownKeys = true }`.
+- PATCH: only keys present in `fields` change; an explicit `null` clears a field.
+  Kotlin builds the PATCH body as a `JsonObject` (`buildJsonObject`) containing only
+  the edited keys, so "absent" and "null" stay distinct.
+- Every non-2xx body is `{"error": {"code", "message", "details?"}}`; switch on `code`, show `message`.
+
+## How each side uses it
+- **Backend**: Pydantic models mirror `components/schemas` 1:1 (same names). Override
+  FastAPI's default 422/HTTPException handlers to emit the `Error` envelope. A test
+  loads each `examples/*.json` into the matching model, and a test checks that every
+  path+method in `openapi.yaml` exists in `app.openapi()`.
+- **Frontend**: `@Serializable` data classes mirror the schemas; a commonTest decodes
+  each `examples/*.json` (copied into test resources or embedded as strings).
+- **Integration agents**: run `validate_contract.py`-style checks (openapi-spec-validator +
+  jsonschema against `examples/`) and diff live backend responses against the schemas.
+
+Example ↔ schema map: `invoice_auto_approved.json`, `invoice_needs_review.json` → `Invoice`;
+`invoice_list.json` → `Invoice[]`; `stats.json` → `Stats`;
+`error_unsupported_file.json` → `Error`; `patch_request.json` → `InvoicePatch`.
+
+## Versioning
+- `info.version` follows semver; `/health` returns it as `version`.
+- Change the contract **first**, then code. Additive changes (new optional field,
+  new endpoint, new enum value the client tolerates) bump MINOR; renaming/removing
+  fields or changing types bumps MAJOR and needs both sides updated in the same change.
+- Clients must ignore unknown JSON keys; the server must never omit a required key.

@@ -1,0 +1,750 @@
+openapi: 3.1.0
+info:
+  title: InvoiceAI API
+  version: 1.0.0
+  summary: Upload an invoice image/PDF, get structured, validated JSON.
+  description: |
+    Single source of truth for the InvoiceAI backend (FastAPI) and client (Kotlin
+    Compose Multiplatform, Android + Web/Wasm). See contract/README.md.
+
+    Conventions
+    - All JSON keys are snake_case. Kotlin clients map with @SerialName.
+    - Money: JSON number (never a string), rounded half-up to 2 decimal places
+      by the server (Python Decimal internally, serialised as float). Serializers
+      may drop trailing zeros (1180.00 -> 1180.0 or 1180); clients parse any JSON
+      number (Kotlin: Double) and display with 2 dp. Validation tolerance ±1.00.
+    - Dates (invoice_date): ISO 8601 calendar date `yyyy-mm-dd`.
+    - Timestamps (created_at, updated_at, approved_at): ISO 8601 UTC with `Z`
+      suffix, e.g. `2026-12-22T10:15:30Z` (fractional seconds optional).
+    - Invoice ids are UUID v4 strings.
+    - Every non-2xx response body is an `Error` envelope.
+    - Extracted fields may be null when the model could not read them; a null
+      required field produces a `missing_field` issue.
+
+    Upload limits
+    - Max upload size: 10 MiB (10485760 bytes). Larger -> 413 `file_too_large`.
+    - Allowed MIME types: image/png, image/jpeg, image/webp, application/pdf.
+      For PDFs only the first page is rasterised and extracted.
+      Anything else -> 415 `unsupported_file_type`. The server checks magic
+      bytes, not only the declared Content-Type.
+
+    Status lifecycle
+    - After upload the graph runs extract -> validate -> route.
+      No issues -> `auto_approved`; any issue -> `needs_review`.
+    - PATCH re-runs validation on the merged fields. If the result has issues the
+      status becomes `needs_review`; if it has none the status is unchanged
+      (a reviewed invoice is never auto-approved by an edit, a human must call
+      /approve). PATCH on an `approved` invoice -> 409 `invalid_state`.
+    - POST /approve sets `approved` from `needs_review` or `auto_approved`
+      (issues may still be present: the human overrides). Approving an
+      already `approved` invoice -> 409 `invalid_state`.
+
+    CORS
+    - The backend enables CORS for the Wasm web app. Allowed origins are read
+      from env `CORS_ORIGINS` (comma separated); default in dev is
+      `http://localhost:8080,http://127.0.0.1:8080` and `*` is acceptable in
+      demo mode. Methods GET, POST, PATCH, OPTIONS; header Content-Type.
+      No credentials/cookies are used.
+
+    Demo mode
+    - With no `GEMINI_API_KEY` the backend uses a FakeProvider; `model` is then
+      `fake` and /health reports `demo_mode: true`.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8000
+    description: Local dev (desktop / web)
+  - url: http://10.0.2.2:8000
+    description: Local dev as seen from the Android emulator
+tags:
+  - name: system
+  - name: invoices
+  - name: stats
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness and mode info
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /invoices:
+    post:
+      tags: [invoices]
+      operationId: uploadInvoice
+      summary: Upload an invoice and run extraction + validation synchronously
+      description: |
+        Multipart upload with a single part named `file`. The call blocks until
+        the LangGraph pipeline finishes (typically 2-10 s with Gemini, <100 ms
+        in demo mode) and returns the stored Invoice with 201.
+        With default server settings (3 LLM attempts x 25 s timeout + backoff) the
+        server responds within about 85 s even in the worst case; clients should
+        use an upload request timeout of at least 120 s.
+        If extraction fails after retries (or with a non-retryable provider error)
+        the server returns 502 `extraction_failed` and stores nothing (no invoice,
+        no file); retrying the upload is safe.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: >-
+                    The invoice file. image/png, image/jpeg, image/webp, or
+                    application/pdf (first page only). Max 10485760 bytes.
+            encoding:
+              file:
+                contentType: image/png, image/jpeg, image/webp, application/pdf
+      responses:
+        "201":
+          description: Invoice created, extracted and validated
+          headers:
+            Location:
+              description: URL of the new invoice, `/invoices/{id}`
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "400":
+          description: "Missing `file` part (`missing_file`) or empty file (`empty_file`) or unreadable image/PDF (`corrupt_file`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: File larger than 10 MiB (`file_too_large`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Not png/jpeg/webp/pdf (`unsupported_file_type`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "502":
+          description: >-
+            LLM provider failed or returned unparseable output after retries
+            (`extraction_failed`). Nothing is stored. `details` =
+            {"attempts": <int>, "reason": "<short reason>"}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: List invoices, newest first
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by status. Omit for all.
+          schema:
+            $ref: "#/components/schemas/InvoiceStatus"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Invoices sorted by created_at descending (empty array if none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /invoices/{id}:
+    parameters:
+      - $ref: "#/components/parameters/InvoiceId"
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Get one invoice
+      responses:
+        "200":
+          description: The invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    patch:
+      tags: [invoices]
+      operationId: patchInvoice
+      summary: Correct extracted fields (human review); re-validates
+      description: |
+        Merge semantics (JSON merge-patch style on `fields`):
+        - A key absent from `fields` is left unchanged.
+        - A key present with a value replaces it; present with `null` clears it.
+        - `line_items`, if present, replaces the whole list.
+        - Every field key present in the patch gets `field_confidence` = 1.0
+          (`line_items` key for line items).
+        - Validation is re-run on the merged result; `issues`, `status`,
+          `updated_at` are recomputed per the lifecycle in the API description.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoicePatch"
+      responses:
+        "200":
+          description: Updated, re-validated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InvalidState"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /invoices/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/InvoiceId"
+    post:
+      tags: [invoices]
+      operationId: approveInvoice
+      summary: Human approval; sets status to approved
+      description: No request body. Sets `status=approved`, `approved_at=now`.
+      responses:
+        "200":
+          description: Approved invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InvalidState"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /invoices/{id}/file:
+    parameters:
+      - $ref: "#/components/parameters/InvoiceId"
+    get:
+      tags: [invoices]
+      operationId: getInvoiceFile
+      summary: Download the originally uploaded file
+      description: >-
+        Returns the stored bytes unchanged with the original MIME type as
+        Content-Type and `Content-Disposition: inline; filename="<file_name>"`.
+      responses:
+        "200":
+          description: Original file bytes
+          content:
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "404":
+          description: Invoice not found (`not_found`) or file missing on disk (`file_missing`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /stats:
+    get:
+      tags: [stats]
+      operationId: getStats
+      summary: Dashboard totals, counts by status, latest eval accuracy
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  parameters:
+    InvoiceId:
+      name: id
+      in: path
+      required: true
+      description: Invoice UUID
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    NotFound:
+      description: No invoice with this id (`not_found`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InvalidState:
+      description: Operation not allowed in the invoice's current status (`invalid_state`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RequestValidationError:
+      description: >-
+        Malformed request: bad path/query parameter or body that does not match
+        the schema (`validation_error`). The backend must override FastAPI's
+        default 422 body so it uses the Error envelope; `details` carries the
+        per-field errors as {"errors": [{"loc": [..], "msg": "..", "type": ".."}]}.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: Unexpected server error (`internal_error`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Money:
+      type: number
+      description: Amount in invoice currency, rounded to 2 decimal places (half-up). May be negative only for credit lines.
+      examples: [1180.0, 99.99]
+
+    NullableMoney:
+      type: [number, "null"]
+      description: Money (2 dp) or null if not extracted.
+
+    InvoiceStatus:
+      type: string
+      enum: [auto_approved, needs_review, approved]
+      description: |
+        auto_approved - every validation rule passed on upload.
+        needs_review  - at least one issue; waiting for a human.
+        approved      - a human approved it (terminal).
+
+    IssueCode:
+      type: string
+      description: |
+        Deterministic validation rule that failed (design.md "Validation rules").
+        - missing_field         required field is null/empty (vendor_name, invoice_number, invoice_date, currency, total, at least one line item (field = "line_items"), and every line item's amount (field = "line_items[i].amount"))
+        - subtotal_mismatch     |sum(line_items.amount) - subtotal| > 1.00
+        - total_mismatch        |subtotal + tax_total - total| > 1.00 (tax_total null treated as 0; when subtotal is null and every line amount is present, sum(line amounts) is used in place of subtotal)
+        - line_amount_mismatch  |quantity * unit_price - amount| > 1.00 for a line (field = "line_items[i].amount")
+        - invalid_gstin         vendor_gstin present and not matching ^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$
+        - invalid_date          invoice_date not parseable as yyyy-mm-dd
+        - future_date           invoice_date later than today (server UTC date)
+        - invalid_currency      currency not a 3-letter uppercase ISO 4217 code
+        - low_confidence        a field_confidence value < 0.7 for a field whose value is non-null (line_items: non-empty list); one issue per field
+        - extraction_failed     the model returned an unusable value for this field (field = the key, e.g. "total" or "line_items[0].amount"); the value is null. A failure of the whole extraction is HTTP 502, not an issue; clients should still tolerate field = null (show it at invoice level)
+      enum:
+        - missing_field
+        - subtotal_mismatch
+        - total_mismatch
+        - line_amount_mismatch
+        - invalid_gstin
+        - invalid_date
+        - future_date
+        - invalid_currency
+        - low_confidence
+        - extraction_failed
+
+    Issue:
+      type: object
+      additionalProperties: false
+      required: [field, code, message]
+      properties:
+        field:
+          type: [string, "null"]
+          description: >-
+            Path of the offending field: a top-level InvoiceFields key
+            (e.g. "total"), or "line_items[<index>].<key>" (0-based), or
+            "line_items" for the list as a whole; null for invoice-level issues.
+          examples: ["subtotal", "line_items[1].amount", "vendor_gstin"]
+        code:
+          $ref: "#/components/schemas/IssueCode"
+        message:
+          type: string
+          minLength: 1
+          description: Human-readable English explanation shown in the UI.
+
+    LineItem:
+      type: object
+      additionalProperties: false
+      required: [description, quantity, unit_price, amount]
+      properties:
+        description:
+          type: [string, "null"]
+          maxLength: 500
+        quantity:
+          type: [number, "null"]
+          description: Units; may be fractional (e.g. 2.5 kg). Up to 3 dp.
+        unit_price:
+          $ref: "#/components/schemas/NullableMoney"
+        amount:
+          $ref: "#/components/schemas/NullableMoney"
+
+    InvoiceFields:
+      type: object
+      additionalProperties: false
+      description: Extracted (or human-corrected) invoice data. All keys always present in responses; values may be null.
+      required:
+        - vendor_name
+        - vendor_gstin
+        - invoice_number
+        - invoice_date
+        - currency
+        - line_items
+        - subtotal
+        - tax_total
+        - total
+      properties:
+        vendor_name:
+          type: [string, "null"]
+          maxLength: 300
+        vendor_gstin:
+          type: [string, "null"]
+          description: Indian GSTIN, 15 chars, uppercase. Null for non-GST invoices. Format is checked by validation (issue), not rejected by schema.
+          maxLength: 30
+        invoice_number:
+          type: [string, "null"]
+          maxLength: 100
+        invoice_date:
+          type: [string, "null"]
+          description: "ISO date yyyy-mm-dd. The extractor normalises to this format; if it cannot, it returns the raw text and validation raises invalid_date."
+          maxLength: 40
+          examples: ["2026-11-30"]
+        currency:
+          type: [string, "null"]
+          description: ISO 4217 code, uppercase (INR default for Indian invoices).
+          maxLength: 10
+          examples: ["INR"]
+        line_items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineItem"
+        subtotal:
+          $ref: "#/components/schemas/NullableMoney"
+        tax_total:
+          $ref: "#/components/schemas/NullableMoney"
+        total:
+          $ref: "#/components/schemas/NullableMoney"
+
+    InvoiceFieldsPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Partial InvoiceFields. Same types; every key optional. See PATCH merge semantics.
+      properties:
+        vendor_name:
+          type: [string, "null"]
+          maxLength: 300
+        vendor_gstin:
+          type: [string, "null"]
+          maxLength: 30
+        invoice_number:
+          type: [string, "null"]
+          maxLength: 100
+        invoice_date:
+          type: [string, "null"]
+          maxLength: 40
+        currency:
+          type: [string, "null"]
+          maxLength: 10
+        line_items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineItem"
+        subtotal:
+          $ref: "#/components/schemas/NullableMoney"
+        tax_total:
+          $ref: "#/components/schemas/NullableMoney"
+        total:
+          $ref: "#/components/schemas/NullableMoney"
+
+    InvoicePatch:
+      type: object
+      additionalProperties: false
+      required: [fields]
+      properties:
+        fields:
+          $ref: "#/components/schemas/InvoiceFieldsPatch"
+
+    FieldConfidence:
+      type: object
+      description: >-
+        Map from InvoiceFields key to model confidence 0..1. Keys are a subset of
+        vendor_name, vendor_gstin, invoice_number, invoice_date, currency,
+        line_items, subtotal, tax_total, total. Missing key = not scored.
+      propertyNames:
+        enum:
+          - vendor_name
+          - vendor_gstin
+          - invoice_number
+          - invoice_date
+          - currency
+          - line_items
+          - subtotal
+          - tax_total
+          - total
+      additionalProperties:
+        type: number
+        minimum: 0
+        maximum: 1
+
+    Invoice:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - created_at
+        - updated_at
+        - approved_at
+        - file_name
+        - mime_type
+        - fields
+        - field_confidence
+        - issues
+        - model
+        - latency_ms
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+        created_at:
+          type: string
+          format: date-time
+          description: ISO 8601 UTC, `Z` suffix.
+        updated_at:
+          type: string
+          format: date-time
+          description: ISO 8601 UTC; equals created_at until first PATCH/approve.
+        approved_at:
+          type: [string, "null"]
+          format: date-time
+          description: Set when status becomes approved by a human; null otherwise.
+        file_name:
+          type: string
+          description: Original upload filename (sanitised). Fetch bytes via GET /invoices/{id}/file.
+        mime_type:
+          type: string
+          enum: [image/png, image/jpeg, image/webp, application/pdf]
+        fields:
+          $ref: "#/components/schemas/InvoiceFields"
+        field_confidence:
+          $ref: "#/components/schemas/FieldConfidence"
+        issues:
+          type: array
+          description: Empty when every rule passes.
+          items:
+            $ref: "#/components/schemas/Issue"
+        model:
+          type: string
+          description: LLM model id used for extraction, or "fake" in demo mode.
+          examples: ["fake"]
+        latency_ms:
+          type: integer
+          minimum: 0
+          description: Wall-clock time of the extract+validate pipeline on upload.
+
+    StatusCounts:
+      type: object
+      additionalProperties: false
+      required: [auto_approved, needs_review, approved]
+      properties:
+        auto_approved:
+          type: integer
+          minimum: 0
+        needs_review:
+          type: integer
+          minimum: 0
+        approved:
+          type: integer
+          minimum: 0
+
+    CurrencyTotal:
+      type: object
+      additionalProperties: false
+      required: [currency, total, invoice_count]
+      properties:
+        currency:
+          type: string
+          description: ISO 4217 code; "UNKNOWN" for invoices with null currency.
+        total:
+          $ref: "#/components/schemas/Money"
+        invoice_count:
+          type: integer
+          minimum: 0
+
+    EvalSummary:
+      type: object
+      additionalProperties: false
+      description: Latest run of evals/run_evals.py, read from evals/results.json. Numbers are real, never hand-typed.
+      required: [run_at, model, invoice_count, field_accuracy, line_item_f1, routing_accuracy]
+      properties:
+        run_at:
+          type: string
+          format: date-time
+        model:
+          type: string
+        invoice_count:
+          type: integer
+          minimum: 0
+        field_accuracy:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Mean exact-match accuracy over the 8 scalar fields after normalisation,
+            counted over (invoice, field) pairs whose ground truth is non-null.
+        line_item_f1:
+          type: number
+          minimum: 0
+          maximum: 1
+        routing_accuracy:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Share of invoices routed correctly (bad -> needs_review, good -> auto_approved).
+
+    Stats:
+      type: object
+      additionalProperties: false
+      required: [invoice_count, by_status, totals_by_currency, avg_latency_ms, latest_eval]
+      properties:
+        invoice_count:
+          type: integer
+          minimum: 0
+        by_status:
+          $ref: "#/components/schemas/StatusCounts"
+        totals_by_currency:
+          type: array
+          description: Sum of `fields.total` (non-null) per currency, sorted by total desc.
+          items:
+            $ref: "#/components/schemas/CurrencyTotal"
+        avg_latency_ms:
+          type: [number, "null"]
+          minimum: 0
+          description: Mean latency_ms over all invoices; null when there are none.
+        latest_eval:
+          anyOf:
+            - $ref: "#/components/schemas/EvalSummary"
+            - type: "null"
+          description: Null when evals have never been run.
+
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version, demo_mode, model]
+      properties:
+        status:
+          type: string
+          const: ok
+        version:
+          type: string
+          description: API version, equals info.version.
+        demo_mode:
+          type: boolean
+        model:
+          type: string
+          description: Model id the backend will use, "fake" in demo mode.
+
+    ErrorCode:
+      type: string
+      enum:
+        - missing_file
+        - empty_file
+        - corrupt_file
+        - file_too_large
+        - unsupported_file_type
+        - extraction_failed
+        - not_found
+        - file_missing
+        - invalid_state
+        - validation_error
+        - internal_error
+
+    Error:
+      type: object
+      additionalProperties: false
+      description: Envelope for every non-2xx response.
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+              minLength: 1
+            details:
+              description: Optional structured context (e.g. per-field validation errors, limits).
+              type: [object, "null"]

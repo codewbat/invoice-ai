@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+backend/data/
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+node_modules/
+.DS_Store

@@ -1,0 +1,17 @@
+{
+  "invoice_count": 12,
+  "by_status": {"auto_approved": 7, "needs_review": 3, "approved": 2},
+  "totals_by_currency": [
+    {"currency": "INR", "total": 184250.5, "invoice_count": 11},
+    {"currency": "USD", "total": 1200.0, "invoice_count": 1}
+  ],
+  "avg_latency_ms": 2840.5,
+  "latest_eval": {
+    "run_at": "2026-12-22T08:00:00Z",
+    "model": "gemini-flash",
+    "invoice_count": 20,
+    "field_accuracy": 0.93,
+    "line_item_f1": 0.89,
+    "routing_accuracy": 0.95
+  }
+}
