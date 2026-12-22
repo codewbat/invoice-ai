@@ -29,7 +29,7 @@ fun AppNavHost(container: AppContainer) {
     val openSettings: () -> Unit = { navController.navigateTopLevel(SettingsRoute) }
     // A count card / "See all" opens the Invoices tab with that filter (a fresh entry, not the saved one).
     val openInvoices: (InvoiceStatus?) -> Unit = { status ->
-        navController.navigate(InvoicesRoute(status?.wire)) {
+        navController.navigate(InvoicesRoute(status?.wire ?: InvoicesRoute.ALL)) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = false }
             launchSingleTop = false
         }
@@ -55,7 +55,7 @@ fun AppNavHost(container: AppContainer) {
             composable<InvoicesRoute> { entry ->
                 InvoicesScreen(
                     container = container,
-                    initialStatus = entry.toRoute<InvoicesRoute>().status,
+                    initialStatus = entry.toRoute<InvoicesRoute>().status.takeIf { it != InvoicesRoute.ALL },
                     onOpenInvoice = openInvoice,
                     onUpload = openUpload,
                     onOpenSettings = openSettings,

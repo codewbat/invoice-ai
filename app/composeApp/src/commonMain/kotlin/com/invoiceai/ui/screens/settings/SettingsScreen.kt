@@ -62,7 +62,7 @@ const val CLIENT_API_VERSION = "1.1.0"
 const val APP_VERSION = "1.0"
 
 /** Public repository URL for the About card; null until the repo is published (link hidden). */
-val REPO_URL: String? = null
+val REPO_URL: String? = "https://github.com/codewbat/invoice-ai"
 
 /** Settings route (frontend-design 3.7). */
 @Composable
