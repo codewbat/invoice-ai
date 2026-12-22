@@ -1,0 +1,35 @@
+{
+  "id": "inv_016",
+  "file": "inv_016.png",
+  "layout": "modern",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Krishna Stationers",
+    "vendor_gstin": "29NRXPK8947Z3YE",
+    "invoice_number": "INV-07565",
+    "invoice_date": "2025-12-27",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Laptop 14in i5 16GB",
+        "quantity": 2.5,
+        "unit_price": 60493.0,
+        "amount": 151232.5
+      },
+      {
+        "description": "Veg thali (catering)",
+        "quantity": 2.0,
+        "unit_price": 142.23,
+        "amount": 284.46
+      }
+    ],
+    "subtotal": 151516.96,
+    "tax_total": 18182.04,
+    "total": 169699.0
+  },
+  "expected_status": "needs_review",
+  "injected_errors": [
+    "invalid_gstin"
+  ],
+  "notes": "seller GSTIN printed with 'Y' instead of 'Z' at position 14"
+}

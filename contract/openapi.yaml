@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: InvoiceAI API
-  version: 1.0.0
+  version: 1.1.0
   summary: Upload an invoice image/PDF, get structured, validated JSON.
   description: |
     Single source of truth for the InvoiceAI backend (FastAPI) and client (Kotlin
@@ -44,7 +44,14 @@ info:
       from env `CORS_ORIGINS` (comma separated); default in dev is
       `http://localhost:8080,http://127.0.0.1:8080` and `*` is acceptable in
       demo mode. Methods GET, POST, PATCH, OPTIONS; header Content-Type.
-      No credentials/cookies are used.
+      No credentials/cookies are used. Exposed response headers (readable by
+      browser JS): `Location`, `Content-Disposition`, `X-Invoice-Count`.
+
+    Excel export (added in 1.1.0)
+    - `GET /invoices/export.xlsx?status=` returns an .xlsx workbook (binary, not
+      JSON) with the sheets "Invoices" and "Line items"; see that operation for
+      the exact columns. The route must be registered BEFORE `/invoices/{id}`
+      (otherwise `export.xlsx` is parsed as an invoice id and fails with 422).
 
     Demo mode
     - With no `GEMINI_API_KEY` the backend uses a FakeProvider; `model` is then
@@ -186,6 +193,71 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Invoice"
+        "422":
+          $ref: "#/components/responses/RequestValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /invoices/export.xlsx:
+    get:
+      tags: [invoices]
+      operationId: exportInvoicesXlsx
+      summary: Download invoices as an Excel workbook (.xlsx)
+      description: |
+        Exports every invoice matching `status` (all invoices when omitted), newest
+        first (created_at desc, id desc), no pagination. The body is an Office Open
+        XML workbook (openpyxl on the server). An empty result is still a valid
+        workbook containing only the header rows.
+
+        Sheet 1 "Invoices" (one row per invoice), columns in this order:
+        id, status, vendor_name, vendor_gstin, invoice_number, invoice_date,
+        currency, subtotal, tax_total, total, issue_count, issue_codes,
+        created_at, approved_at
+        - issue_count = number of entries in `issues`; issue_codes = the distinct
+          issue codes in first-seen order joined with ", " (empty cell if none).
+        - Money columns (subtotal, tax_total, total) are numeric cells with number
+          format `"₹"#,##0.00` when the invoice currency is INR or null, else
+          `#,##0.00`. Null values are empty cells.
+        - invoice_date is a date cell (format `yyyy-mm-dd`) when it parses as
+          yyyy-mm-dd, else the raw string. created_at / approved_at are datetime
+          cells in UTC (format `yyyy-mm-dd hh:mm:ss`, timezone-naive).
+
+        Sheet 2 "Line items" (one row per line item of the exported invoices,
+        same invoice order, then line order), columns:
+        invoice_id, invoice_number, index, description, quantity, unit_price, amount
+        - index is 0-based (matches `line_items[<index>]` in Issue.field).
+        - unit_price and amount use the money format of their invoice's currency.
+
+        Both sheets: bold header row, frozen header (pane at A2), autofilter over
+        the header + data range, column widths fitted to content (capped).
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by status, same values as GET /invoices. Omit for all.
+          schema:
+            $ref: "#/components/schemas/InvoiceStatus"
+      responses:
+        "200":
+          description: The workbook
+          headers:
+            Content-Disposition:
+              description: >-
+                `attachment; filename="invoices-YYYYMMDD.xlsx"` where YYYYMMDD is
+                the server's current UTC date. Exposed via CORS.
+              schema:
+                type: string
+                examples: ['attachment; filename="invoices-20261222.xlsx"']
+            X-Invoice-Count:
+              description: Number of invoices (rows on the "Invoices" sheet). Exposed via CORS.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                contentMediaType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
         "422":
           $ref: "#/components/responses/RequestValidationError"
         "500":

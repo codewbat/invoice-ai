@@ -1,6 +1,6 @@
 # InvoiceAI — architecture
 
-Date: 2026-12-22 · Status: refines `docs/design.md` (does not change it) · Contract: `contract/openapi.yaml` v1.0.0
+Date: 2026-12-22 · Status: refines `docs/design.md` (does not change it) · Contract: `contract/openapi.yaml` v1.1.0 (1.1.0 adds `GET /invoices/export.xlsx`)
 
 This document is the system-level view (context, containers, flows, deployment, NFRs) for the
 backend team, the frontend team and the integration ("communicator") agents.
@@ -57,7 +57,7 @@ Full layout, interfaces and owners: **`docs/backend-design.md` §2, §4, §11**.
 flowchart TB
     subgraph API["app/api/ (FastAPI routers, sync def)"]
         r_health["routes/health.py<br/>GET /health"]
-        r_inv["routes/invoices.py<br/>POST/GET/PATCH /invoices, /approve, /file"]
+        r_inv["routes/invoices.py<br/>POST/GET/PATCH /invoices, /export.xlsx, /approve, /file"]
         r_stats["routes/stats.py<br/>GET /stats"]
     end
     errors["app/errors.py<br/>ApiError + handlers → Error envelope<br/>(overrides FastAPI 422) + catch-all 500 middleware"]
@@ -66,6 +66,7 @@ flowchart TB
         stats["stats_service.py<br/>aggregates + reads evals/results.json"]
         sniff["sniff.py<br/>magic-byte MIME"]
         storage["storage.py<br/>FileStore: UPLOAD_DIR/yyyy/mm/{id}.{ext}"]
+        export["export_service.py<br/>openpyxl workbook (Invoices + Line items)"]
     end
     subgraph Graph["app/graph/ (LangGraph)"]
         build["build.py<br/>build_graph, InvoicePipeline, PipelineResult"]
@@ -90,6 +91,7 @@ flowchart TB
 
     r_inv --> svc
     r_stats --> stats
+    r_inv --> export
     svc --> sniff
     svc --> storage
     svc --> build
@@ -322,7 +324,13 @@ flowchart LR
     db -->|Invoice JSON| app[App]
     disk -->|GET /invoices/{id}/file| app
     ev[("evals/results.json")] -->|latest_eval| stats["GET /stats"]
+    db -->|"GET /invoices/export.xlsx?status=<br/>(openpyxl, in memory)"| xlsx[/"invoices-YYYYMMDD.xlsx"/]
+    xlsx -->|web: browser download · Android: FileKit save| app
 ```
+
+Excel export (contract 1.1.0, backend-design §8.6, frontend-design §3.8): one GET returns a
+workbook with sheets "Invoices" and "Line items" for the current status filter; nothing is
+written to disk on the server. The route is declared before `/invoices/{id}`.
 
 ### 5.1 SQLite schema
 
@@ -435,6 +443,7 @@ most wake-ups; the app shows "Can't reach the server" with Retry otherwise.
 | POST /invoices (1 image, no retry) | < 100 ms / < 300 ms (`FAKE_LATENCY_MS=50`) | ~3-6 s / < 12 s |
 | POST /invoices worst case (all retries) | n/a | ≈ `LLM_MAX_ATTEMPTS × LLM_TIMEOUT_S + backoff` = 3 × 25 + 1 + 2 ≈ **78 s (+ prepare) ≈ 80 s** |
 | GET /invoices (≤ 200 rows), GET /stats | < 50 ms | < 50 ms |
+| GET /invoices/export.xlsx (≤ 1,000 invoices) | < 1 s | < 1 s (no LLM) |
 | PATCH (re-validate) / approve | < 50 ms | < 50 ms (no LLM) |
 | App cold start → dashboard visible | Android < 2 s, Web < 4 s (wasm download) | same |
 
@@ -469,7 +478,7 @@ Cheaper option if needed: `gemini-3.5-flash-lite` (about $0.30 / $2.50 per 1M) �
 - **Paths**: stored file name is `{uuid}.{ext}` derived from the sniffed type; the user file name is metadata only (sanitised), and `path_for` refuses paths outside `UPLOAD_DIR`.
 - **Model output**: treated as data; normalised and validated by Pydantic with the contract `maxLength`s; status decided only by Python rules.
 - **Prompt injection via invoice text**: the model has no tools and the output is schema-constrained; worst case is wrong field values, which validation + review catch.
-- **CORS**: explicit origin list from `CORS_ORIGINS`; `*` is meant for demo mode only — if `*` is configured while the provider is `gemini`, the backend logs a warning at startup (backend-design §8.1). `allow_credentials=False`; methods GET, POST, PATCH, OPTIONS. 500 responses also carry CORS headers (catch-all middleware inside CORSMiddleware).
+- **CORS**: explicit origin list from `CORS_ORIGINS`; `*` is meant for demo mode only — if `*` is configured while the provider is `gemini`, the backend logs a warning at startup (backend-design §8.1). `allow_credentials=False`; methods GET, POST, PATCH, OPTIONS; exposed headers `Location`, `Content-Disposition`, `X-Invoice-Count` (export filename + count readable by the web app). 500 responses also carry CORS headers (catch-all middleware inside CORSMiddleware).
 - **No auth, no rate limit** (non-goal; a 429 code is not in the contract `ErrorCode`). Known gap, stated in README: do not expose the backend publicly with a paid key without adding auth or a rate limit.
 - **PII in logs**: never log field values, raw model output, file bytes or file names; log ids, sizes, mime, status, issue codes, latency.
 
@@ -592,5 +601,8 @@ Ownership for parallel teams (no two agents edit the same file):
   evals + contract tests) — exact file lists in backend-design §11.
 - App: **FE-1** (scaffold, theme, network), **FE-2** (shell + list screens), **FE-3** (upload,
   detail/edit, platform pickers) — exact file lists in frontend-design §8.
-- Communicators: `docs/plan.md` status notes only; read-only elsewhere, file issues to owners.
-  Contract tests (`backend/tests/contract/**`) belong to B3.
+- Integration agent / communicators: own the repo-root `README.md`, `LICENSE`, root `.gitignore`
+  and `docs/plan.md` (build plan + status notes). They are also the only role that edits
+  `contract/**` and the frozen interfaces in `docs/backend-design.md` §4 / `docs/frontend-design.md` §6,
+  always **change the doc first, then notify the affected builders**. Read-only elsewhere; file
+  issues to owners. Contract tests (`backend/tests/contract/**`) belong to B3.

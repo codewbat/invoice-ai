@@ -1,0 +1,33 @@
+{
+  "id": "inv_014",
+  "file": "inv_014.png",
+  "layout": "classic",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Coastal Packaging Pvt Ltd",
+    "vendor_gstin": "37WWMFC6547H1Z0",
+    "invoice_number": "CPP-INV-7252",
+    "invoice_date": "2026-03-01",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Turmeric powder 1kg",
+        "quantity": 2.5,
+        "unit_price": 211.0,
+        "amount": 527.5
+      },
+      {
+        "description": "Cat6 ethernet cable (m)",
+        "quantity": 8.0,
+        "unit_price": 30.99,
+        "amount": 247.92
+      }
+    ],
+    "subtotal": 775.42,
+    "tax_total": 38.77,
+    "total": 814.19
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

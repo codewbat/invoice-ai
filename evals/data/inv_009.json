@@ -1,0 +1,59 @@
+{
+  "id": "inv_009",
+  "file": "inv_009.png",
+  "layout": "receipt",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Kaveri Tech Solutions",
+    "vendor_gstin": "29WKGPK4325Q2ZG",
+    "invoice_number": "INV-03879",
+    "invoice_date": "2025-10-16",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Cat6 ethernet cable (m)",
+        "quantity": 2.5,
+        "unit_price": 24.1,
+        "amount": 60.25
+      },
+      {
+        "description": "Veg thali (catering)",
+        "quantity": 6.0,
+        "unit_price": 144.26,
+        "amount": 865.56
+      },
+      {
+        "description": "Annual maintenance contract",
+        "quantity": 1.0,
+        "unit_price": 6307.0,
+        "amount": 6307.0
+      },
+      {
+        "description": "Visiting cards (100 pcs)",
+        "quantity": 4.0,
+        "unit_price": 368.54,
+        "amount": 1474.16
+      },
+      {
+        "description": "A4 copier paper (ream)",
+        "quantity": 2.5,
+        "unit_price": 313.16,
+        "amount": 782.9
+      },
+      {
+        "description": "Ceiling fan 1200mm",
+        "quantity": 12.0,
+        "unit_price": 3404.0,
+        "amount": 40848.0
+      }
+    ],
+    "subtotal": 50087.87,
+    "tax_total": 2504.4,
+    "total": 52592.27
+  },
+  "expected_status": "needs_review",
+  "injected_errors": [
+    "subtotal_mismatch"
+  ],
+  "notes": "printed subtotal is 250 less than the sum of line amounts; total = printed subtotal + tax"
+}

@@ -1,0 +1,45 @@
+{
+  "id": "inv_020",
+  "file": "inv_020.png",
+  "layout": "receipt",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Ganga Logistics LLP",
+    "vendor_gstin": "19YHWFG8041O1Z5",
+    "invoice_number": "25-26/9778",
+    "invoice_date": "2026-02-21",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Veg thali (catering)",
+        "quantity": 5.0,
+        "unit_price": 169.0,
+        "amount": 845.0
+      },
+      {
+        "description": "Basmati rice 25kg bag",
+        "quantity": 12.0,
+        "unit_price": 2799.01,
+        "amount": 33588.12
+      },
+      {
+        "description": "Packing tape 2 inch",
+        "quantity": 4.0,
+        "unit_price": 70.0,
+        "amount": 280.0
+      },
+      {
+        "description": "Cat6 ethernet cable (m)",
+        "quantity": 10.0,
+        "unit_price": 39.48,
+        "amount": 394.8
+      }
+    ],
+    "subtotal": 35107.92,
+    "tax_total": 4212.96,
+    "total": 39320.88
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

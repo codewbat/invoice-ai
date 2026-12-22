@@ -1,0 +1,41 @@
+{
+  "id": "inv_019",
+  "file": "inv_019.png",
+  "layout": "classic",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Lakshmi Textiles",
+    "vendor_gstin": "33UITPL7921O2ZH",
+    "invoice_number": "LT/2026/9107",
+    "invoice_date": "2026-03-22",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Cat6 ethernet cable (m)",
+        "quantity": 7.0,
+        "unit_price": 33.0,
+        "amount": 231.0
+      },
+      {
+        "description": "Wireless mouse",
+        "quantity": 3.0,
+        "unit_price": 713.0,
+        "amount": 2139.0
+      },
+      {
+        "description": "Transport charges",
+        "quantity": 6.0,
+        "unit_price": 3063.0,
+        "amount": 18378.0
+      }
+    ],
+    "subtotal": 20748.0,
+    "tax_total": 2489.76,
+    "total": 20748.0
+  },
+  "expected_status": "needs_review",
+  "injected_errors": [
+    "total_mismatch"
+  ],
+  "notes": "tax omitted from the printed total (total = subtotal)"
+}

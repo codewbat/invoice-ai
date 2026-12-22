@@ -62,6 +62,7 @@ invoice-ai/
 - `PATCH /invoices/{id}` body: partial `fields` → `Invoice` (re-validated)
 - `POST /invoices/{id}/approve` → `Invoice`
 - `GET  /stats` → totals, counts by status, latest eval accuracy
+- `GET  /invoices/export.xlsx?status=` → Excel workbook (sheets "Invoices" + "Line items"), added in contract 1.1.0
 
 `Invoice`: id, status (`auto_approved|needs_review|approved`), created_at,
 fields {vendor_name, vendor_gstin, invoice_number, invoice_date, currency,
@@ -71,7 +72,7 @@ field_confidence {field→0..1}, issues [{field, code, message}], model, latency
 ## Validation rules (deterministic)
 sum(line amounts)=subtotal (±1), subtotal+tax=total (±1), qty×price=amount,
 GSTIN format `\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]`, date parseable and not in
-the future, required fields present, any confidence < 0.7 → needs_review.
+the future, required fields present, any confidence < 0.7 on a non-null field → needs_review.
 
 ## Evals
 Generator renders ~20 synthetic invoices (varied layouts, fonts, GST/no-GST,
@@ -82,6 +83,7 @@ routed to review. Owner may add real invoices to the same folder.
 ## App screens
 Upload (pick file / camera on Android) → Result (fields, red flags on issues) →
 Review queue → Edit + Approve → Dashboard (totals, status counts, eval accuracy).
+"Export to Excel" on the Dashboard and the Invoices list (honours the status filter).
 Backend base URL configurable (Android emulator default `http://10.0.2.2:8000`).
 
 ## Build approach (owner's choice): multiple agent teams

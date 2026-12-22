@@ -1,0 +1,57 @@
+{
+  "id": "inv_003",
+  "file": "inv_003.png",
+  "layout": "classic",
+  "gst": false,
+  "fields": {
+    "vendor_name": "Meena Tailoring Works",
+    "vendor_gstin": null,
+    "invoice_number": "INV-09978",
+    "invoice_date": "2025-06-06",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Blouse alteration",
+        "quantity": 9.0,
+        "unit_price": 81.88,
+        "amount": 736.92
+      },
+      {
+        "description": "Lunch tiffin (monthly)",
+        "quantity": 2.0,
+        "unit_price": 2503.81,
+        "amount": 5007.62
+      },
+      {
+        "description": "Xerox A4 (per page)",
+        "quantity": 214.0,
+        "unit_price": 2.0,
+        "amount": 428.0
+      },
+      {
+        "description": "Lamination A4",
+        "quantity": 1.0,
+        "unit_price": 25.78,
+        "amount": 25.78
+      },
+      {
+        "description": "Spiral binding",
+        "quantity": 3.0,
+        "unit_price": 34.35,
+        "amount": 103.05
+      },
+      {
+        "description": "Shirt stitching",
+        "quantity": 5.0,
+        "unit_price": 466.35,
+        "amount": 2331.75
+      }
+    ],
+    "subtotal": 8633.12,
+    "tax_total": null,
+    "total": 8633.12
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

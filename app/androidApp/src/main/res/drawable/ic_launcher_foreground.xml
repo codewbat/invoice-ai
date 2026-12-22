@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "₹ scan" glyph: scan-frame corners around a document carrying a rupee mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- scan corners -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M33,41 L33,33 L41,33 M67,33 L75,33 L75,41 M75,67 L75,75 L67,75 M41,75 L33,75 L33,67" />
+    <!-- document -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M42,38 L60,38 L68,46 L68,70 L42,70 Z" />
+    <path android:fillColor="#C7D2FE"
+        android:pathData="M60,38 L68,46 L60,46 Z" />
+    <!-- rupee mark -->
+    <path android:strokeColor="#4F46E5" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M48,48 L61,48 M48,53 L61,53 M51,48 C57,48 57,58 51,58 L49,58 L58,65" />
+</vector>

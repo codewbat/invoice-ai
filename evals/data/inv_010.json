@@ -1,0 +1,33 @@
+{
+  "id": "inv_010",
+  "file": "inv_010.png",
+  "layout": "classic",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Malabar Spices Co",
+    "vendor_gstin": "32ZNZPM4065I1Z6",
+    "invoice_number": "25-26/4574",
+    "invoice_date": "2025-07-03",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Office chair ergonomic",
+        "quantity": 4.0,
+        "unit_price": 8906.0,
+        "amount": 35624.0
+      },
+      {
+        "description": "Cat6 ethernet cable (m)",
+        "quantity": 6.0,
+        "unit_price": 20.0,
+        "amount": 120.0
+      }
+    ],
+    "subtotal": 35744.0,
+    "tax_total": 4289.28,
+    "total": 40033.28
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

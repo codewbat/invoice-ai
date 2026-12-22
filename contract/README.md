@@ -1,6 +1,6 @@
 # contract/
 
-`openapi.yaml` (OpenAPI 3.1, API version 1.0.0) is the single source of truth for
+`openapi.yaml` (OpenAPI 3.1, API version 1.1.0) is the single source of truth for
 the JSON exchanged between `backend/` (FastAPI) and `app/` (Kotlin Compose
 Multiplatform). `examples/*.json` are sample payloads that validate against it.
 Example numbers are illustrative only; real eval numbers come from `evals/`.
@@ -29,11 +29,19 @@ Example numbers are illustrative only; real eval numbers come from `evals/`.
 - **Integration agents**: run `validate_contract.py`-style checks (openapi-spec-validator +
   jsonschema against `examples/`) and diff live backend responses against the schemas.
 
+Binary endpoints (no JSON example): `GET /invoices/{id}/file` (original upload) and
+`GET /invoices/export.xlsx?status=` (Excel workbook, added in 1.1.0: sheets "Invoices" and
+"Line items", `Content-Disposition: attachment; filename="invoices-YYYYMMDD.xlsx"`,
+`X-Invoice-Count` header; column list in the operation description). Errors on both are the
+usual JSON `Error` envelope.
+
 Example ↔ schema map: `invoice_auto_approved.json`, `invoice_needs_review.json` → `Invoice`;
 `invoice_list.json` → `Invoice[]`; `stats.json` → `Stats`;
 `error_unsupported_file.json` → `Error`; `patch_request.json` → `InvoicePatch`.
 
 ## Versioning
+- 1.1.0 (2026-12-22): added `GET /invoices/export.xlsx` (additive, MINOR); CORS also exposes
+  `X-Invoice-Count`.
 - `info.version` follows semver; `/health` returns it as `version`.
 - Change the contract **first**, then code. Additive changes (new optional field,
   new endpoint, new enum value the client tolerates) bump MINOR; renaming/removing

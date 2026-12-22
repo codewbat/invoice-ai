@@ -1,0 +1,51 @@
+{
+  "id": "inv_007",
+  "file": "inv_007.png",
+  "layout": "modern",
+  "gst": false,
+  "fields": {
+    "vendor_name": "Anand Xerox & Prints",
+    "vendor_gstin": null,
+    "invoice_number": "25-26/8566",
+    "invoice_date": "2025-08-11",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Notebook 200 pages",
+        "quantity": 2.5,
+        "unit_price": 73.0,
+        "amount": 182.5
+      },
+      {
+        "description": "Lunch tiffin (monthly)",
+        "quantity": 9.0,
+        "unit_price": 2180.0,
+        "amount": 19620.0
+      },
+      {
+        "description": "Xerox A4 (per page)",
+        "quantity": 74.0,
+        "unit_price": 1.6,
+        "amount": 118.4
+      },
+      {
+        "description": "Shirt stitching",
+        "quantity": 10.0,
+        "unit_price": 320.0,
+        "amount": 3200.0
+      },
+      {
+        "description": "Lamination A4",
+        "quantity": 7.0,
+        "unit_price": 38.15,
+        "amount": 267.05
+      }
+    ],
+    "subtotal": 23387.95,
+    "tax_total": null,
+    "total": 23387.95
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

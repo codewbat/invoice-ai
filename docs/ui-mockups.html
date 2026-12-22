@@ -230,6 +230,25 @@ svg.i.s{width:16px;height:16px} svg.i.xs{width:14px;height:14px} svg.i.l{width:2
 .dbody{grid-template-columns:minmax(0,44%) minmax(0,56%)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#334155;margin-top:10px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
+
+/* export to excel, invoices list, settings (contract 1.1.0) */
+.subrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 12px}
+.subrow .sub{margin:0}
+.btn.sm{height:32px;padding:0 10px 0 8px;font-size:12px;gap:5px;border-radius:12px}
+.chips{display:flex;gap:6px;margin:0 0 10px;flex-wrap:nowrap;overflow:hidden}
+.chips .fchip{padding:6px 10px;font-size:12px;white-space:nowrap}
+.snack{position:absolute;left:12px;right:12px;bottom:88px;background:#1E293B;color:#F1F5F9;border-radius:8px;padding:12px 14px;font-size:13px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 16px -6px rgba(15,23,42,.5)}
+.snack span{flex:1}
+.snack b{color:#A5B4FC;font-size:12.5px;letter-spacing:.3px}
+.setsec{margin:14px 2px 6px}
+.setcard{background:var(--surface);border:1px solid var(--outline-var);border-radius:16px;padding:12px 14px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:8px 0}
+.setrow + .setrow{border-top:1px solid var(--outline-var)}
+.ok-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--auto-fg);margin-right:6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:12px;overflow:hidden;font-size:12.5px;font-weight:600;margin-top:4px}
+.seg span{padding:9px 0;text-align:center;color:var(--on-surface-var)}
+.seg span + span{border-left:1px solid var(--outline)}
+.seg .on{background:var(--primary-c);color:var(--on-primary-c)}
 </style>
 </head>
 <body>
@@ -254,6 +273,7 @@ svg.i.s{width:16px;height:16px} svg.i.xs{width:14px;height:14px} svg.i.l{width:2
   <symbol id="close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol>
   <symbol id="del" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/></symbol>
   <symbol id="chev" viewBox="0 0 24 24"><path d="M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z"/></symbol>
 </svg>
 
@@ -303,7 +323,7 @@ list-detail, original invoice beside extracted fields). Sample data is fictional
   <div class="statusbar"><span>9:41</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
   <div class="topbar"><div class="title">InvoiceAI</div><span class="badge-demo">DEMO</span><div class="iconbtn"><svg class="i"><use href="#refresh"/></svg></div></div>
   <div class="content">
-    <div class="sub">Overview · 22 Dec 2026</div>
+    <div class="subrow"><div class="sub">Overview · 22 Dec 2026</div><div class="btn outlined sm"><svg class="i s"><use href="#download"/></svg>Export to Excel</div></div>
     <div class="hero">
       <div class="overline">Total processed (INR)</div>
       <div class="big num">₹1,84,250.50</div>
@@ -334,7 +354,7 @@ list-detail, original invoice beside extracted fields). Sample data is fictional
     <div class="nav"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div>
   </div>
 </div></div>
-<div class="cap"><b>Home / Dashboard</b> — GET /stats + GET /invoices?limit=5. DEMO badge from /health. Count cards open filtered lists.</div>
+<div class="cap"><b>Home / Dashboard</b> — GET /stats + GET /invoices?limit=5. DEMO badge from /health. Count cards open filtered lists. <b>Export to Excel</b> downloads all invoices (GET /invoices/export.xlsx).</div>
 </div>
 
 <!-- 2. UPLOAD / PROCESSING -->
@@ -467,6 +487,65 @@ list-detail, original invoice beside extracted fields). Sample data is fictional
   </div>
 </div></div>
 <div class="cap"><b>Review queue (dark theme)</b> — GET /invoices?status=needs_review. Each card shows the first issues and the weakest confidence.</div>
+</div>
+
+<!-- 6. INVOICES LIST + EXPORT -->
+<div>
+<div class="phone"><div class="screen">
+  <div class="statusbar"><span>9:46</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="title">Invoices</div><span class="badge-demo">DEMO</span><div class="iconbtn" style="color:var(--primary)" title="Export to Excel"><svg class="i"><use href="#download"/></svg></div><div class="iconbtn"><svg class="i"><use href="#refresh"/></svg></div></div>
+  <div class="content">
+    <div class="chips"><span class="fchip">All</span><span class="fchip on">Needs review</span><span class="fchip">Auto</span><span class="fchip">Approved</span></div>
+    <div class="li"><div class="avatar" style="background:#FCE7F3;color:#9D174D">AC</div><div class="mid"><div class="v">Annapurna Caterers</div><div class="s"><span class="mono">AC/1207</span> · 28 Nov 2026</div><div class="issues-n" style="margin-top:3px">2 issues</div></div><div class="end"><div class="amt num">₹18,880.00</div><span class="chip rev"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+    <div class="li"><div class="avatar" style="background:#FEF3C7;color:#92400E">BO</div><div class="mid"><div class="v">Blue Ocean Supplies</div><div class="s"><span class="mono">BOS-0087</span> · 01 Dec 2026</div><div class="issues-n" style="margin-top:3px">2 issues</div></div><div class="end"><div class="amt num">₹2,630.00</div><span class="chip rev"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+    <div class="li"><div class="avatar" style="background:#DCFCE7;color:#166534">SG</div><div class="mid"><div class="v">Shree Ganesh Transport</div><div class="s"><span class="mono">SGT-2026-441</span> · 31 Dec 2026</div><div class="issues-n" style="margin-top:3px">2 issues</div></div><div class="end"><div class="amt num">₹9,440.00</div><span class="chip rev"><svg class="i xs"><use href="#warn"/></svg>Review</span></div></div>
+  </div>
+  <div class="fab" style="bottom:150px"><svg class="i"><use href="#upload"/></svg>Upload</div>
+  <div class="snack"><svg class="i s" style="color:#6EE7B7"><use href="#check"/></svg><span>Exported 3 invoices</span></div>
+  <div class="navbar">
+    <div class="nav"><div class="pill"><svg class="i"><use href="#home"/></svg></div>Home</div>
+    <div class="nav on"><div class="pill"><svg class="i"><use href="#list"/></svg></div>Invoices</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#inbox"/></svg></div><span class="dot">3</span>Review</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div>
+  </div>
+</div></div>
+<div class="cap"><b>Invoices list + Export to Excel</b> — GET /invoices?status=needs_review. The download icon exports the selected filter (GET /invoices/export.xlsx?status=needs_review): Android saves via the system dialog, web downloads the file; snackbar shows the count from <code>X-Invoice-Count</code>.</div>
+</div>
+
+<!-- 7. SETTINGS -->
+<div>
+<div class="phone"><div class="screen">
+  <div class="statusbar"><span>9:47</span><div class="cam"></div><div class="sb-icons"><i></i><i style="width:22px"></i></div></div>
+  <div class="topbar"><div class="title">Settings</div><span class="badge-demo">DEMO</span></div>
+  <div class="content">
+    <div class="overline setsec">Backend</div>
+    <div class="setcard">
+      <div class="tf focus" style="margin-top:0"><label>Server URL</label><div class="in mono" style="font-size:13.5px">http://10.0.2.2:8000</div></div>
+      <div class="helper">http:// or https://, no trailing slash</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><div class="btn outlined sm" style="height:40px;padding:0 14px">Test connection</div><span style="font-size:12.5px;color:var(--auto-fg);font-weight:600"><span class="ok-dot"></span>Connected · v1.1.0</span></div>
+      <div class="setrow" style="margin-top:6px"><span style="color:var(--on-surface-var)">Mode</span><span style="display:flex;align-items:center;gap:6px"><span class="badge-demo">DEMO</span><span style="font-size:12px">Fake provider — no API key set</span></span></div>
+      <div class="setrow"><span style="color:var(--primary);font-weight:600">Reset to default</span><span></span></div>
+    </div>
+    <div class="overline setsec">Appearance</div>
+    <div class="setcard">
+      <div style="font-size:13px;color:var(--on-surface-var)">Theme</div>
+      <div class="seg"><span class="on">System</span><span>Light</span><span>Dark</span></div>
+    </div>
+    <div class="overline setsec">About</div>
+    <div class="setcard" style="font-size:12.5px;line-height:1.6">
+      <div>InvoiceAI 1.0 · API 1.1.0</div>
+      <div style="color:var(--on-surface-var)">Built with Kotlin Multiplatform · Compose</div>
+      <div style="color:var(--primary);font-weight:600;margin-top:2px">GitHub repository</div>
+    </div>
+  </div>
+  <div class="navbar">
+    <div class="nav"><div class="pill"><svg class="i"><use href="#home"/></svg></div>Home</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#list"/></svg></div>Invoices</div>
+    <div class="nav"><div class="pill"><svg class="i"><use href="#inbox"/></svg></div><span class="dot">3</span>Review</div>
+    <div class="nav on"><div class="pill"><svg class="i"><use href="#settings"/></svg></div>Settings</div>
+  </div>
+</div></div>
+<div class="cap"><b>Settings</b> — Server URL persisted locally; Test = GET /health (shows API version and demo mode). Theme override System / Light / Dark.</div>
 </div>
 
 </div>

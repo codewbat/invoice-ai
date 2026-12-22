@@ -1,0 +1,33 @@
+{
+  "id": "inv_015",
+  "file": "inv_015.png",
+  "layout": "classic",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Krishna Stationers",
+    "vendor_gstin": "29UIYPK7939U1ZH",
+    "invoice_number": "KS/2026/6382",
+    "invoice_date": "2026-04-06",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Corrugated box 5-ply",
+        "quantity": 2.0,
+        "unit_price": 46.0,
+        "amount": 92.0
+      },
+      {
+        "description": "Cotton bedsheet double",
+        "quantity": 7.0,
+        "unit_price": 830.0,
+        "amount": 5810.0
+      }
+    ],
+    "subtotal": 5902.0,
+    "tax_total": 708.24,
+    "total": 6610.24
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

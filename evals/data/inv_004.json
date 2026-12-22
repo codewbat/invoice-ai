@@ -1,0 +1,35 @@
+{
+  "id": "inv_004",
+  "file": "inv_004.png",
+  "layout": "receipt",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Sai Computers",
+    "vendor_gstin": "27ATKFS0319D2ZJ",
+    "invoice_number": "SC-INV-5108",
+    "invoice_date": "2026-07-07",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Extension board 6-way",
+        "quantity": 3.0,
+        "unit_price": 746.0,
+        "amount": 2238.0
+      },
+      {
+        "description": "Whiteboard markers (box)",
+        "quantity": 4.0,
+        "unit_price": 185.91,
+        "amount": 743.64
+      }
+    ],
+    "subtotal": 2981.64,
+    "tax_total": 149.08,
+    "total": 3630.72
+  },
+  "expected_status": "needs_review",
+  "injected_errors": [
+    "total_mismatch"
+  ],
+  "notes": "total printed 500 higher than subtotal + tax"
+}

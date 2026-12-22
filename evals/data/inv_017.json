@@ -1,0 +1,27 @@
+{
+  "id": "inv_017",
+  "file": "inv_017.png",
+  "layout": "modern",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Bharat Office Mart",
+    "vendor_gstin": "07KKYFB4558Y2ZG",
+    "invoice_number": "BOM-INV-2069",
+    "invoice_date": "2025-12-02",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Wireless mouse",
+        "quantity": 1.0,
+        "unit_price": 506.33,
+        "amount": 506.33
+      }
+    ],
+    "subtotal": 506.33,
+    "tax_total": 25.32,
+    "total": 531.65
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

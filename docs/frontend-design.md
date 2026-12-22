@@ -1,7 +1,7 @@
 # InvoiceAI — frontend design (Kotlin Compose Multiplatform: Android + Web/Wasm)
 
 Date: 2026-12-22 · Refines `docs/design.md` (sections "App screens", "Build approach").
-Contract: `contract/openapi.yaml` (v1.0.0) is the only source of truth for JSON. If this doc
+Contract: `contract/openapi.yaml` (v1.1.0; 1.1.0 adds `GET /invoices/export.xlsx`, see 3.8) is the only source of truth for JSON. If this doc
 and the contract disagree, the contract wins and this doc is the bug.
 Visual approval page: `docs/ui-mockups.html`.
 
@@ -104,7 +104,7 @@ Rename to lowercase_snake (Compose resources require it). **Fallback rule:** if 
 present, `AppTypography` must still compile using `FontFamily.Default` (keep font loading in one
 function `interFamily()`), so the build never depends on the files. Inter contains `₹` (U+20B9);
 the web canvas has no system font fallback, so **on web the bundled font is required** for `₹` to
-render; if it is missing, `formatMoney` prefixes `INR ` instead of `₹` on wasm (`Platform.isWeb`).
+render; if it is missing, `formatMoney` prefixes `INR ` instead of `₹` on wasm (`isWeb`, the top-level `expect val` in `com.invoiceai.platform`, 6.5).
 
 Type scale (sp, line height sp, weight). `fontFeatureSettings = "tnum"` on every style used for money.
 
@@ -163,6 +163,7 @@ cached in `lazy`. Required icons and path data:
 | Add | `M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z` |
 | Close | `M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z` |
 | Delete | `M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z` |
+| Download | `M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z` (Material "file_download"; Export to Excel) |
 
 Icons tint via `Icon(imageVector, contentDescription, tint = …)`; the black fill is replaced by the tint.
 
@@ -190,6 +191,8 @@ flowchart LR
   Edit -->|Save = PATCH| Detail
   Detail -->|Approve = POST approve| Detail
   Settings -->|Test = GET /health| Settings
+  Home -->|Export to Excel| XLSX[[invoices-YYYYMMDD.xlsx]]
+  Invoices -->|Export to Excel, current filter| XLSX
 ```
 
 Type-safe routes (`navigation/Routes.kt`, all `@Serializable`):
@@ -269,7 +272,7 @@ Services LLP (Delhi). Previews use `SampleData.kt` (FE-1) built from `contract/e
 ```
 ┌──────────────────────────────────┐
 │ InvoiceAI                 [DEMO] │  top bar; DEMO chip only if /health demo_mode
-│ Overview · 22 Dec 2026           │  subtitle, bodyMedium onSurfaceVariant
+│ Overview · 22 Dec 2026 [⤓ Export to Excel] │  subtitle + ExportExcelButton (compact outlined, right)
 │ ┌──────────────────────────────┐ │
 │ │ TOTAL PROCESSED (INR)        │ │  KpiHeroCard (primary gradient #4F46E5→#4338CA)
 │ │ ₹1,84,250.50                 │ │  displaySmall, white
@@ -306,12 +309,15 @@ Services LLP (Delhi). Previews use `SampleData.kt` (FE-1) built from `contract/e
   currency `"UNKNOWN"` renders as "Unknown currency" and its amount without a symbol; others as "+ USD 1,200.00" line.
   If empty → label "TOTAL PROCESSED", value ₹0.00.
 - Avg latency: `avg_latency_ms` → "2.8 s" (≥1000 ms) or "57 ms"; null → "—".
+- **Export to Excel** (3.8): compact `ExportExcelButton` at the right end of the subtitle row (web: in the page header
+  row next to the refresh button). Exports **all** invoices (no filter on the dashboard). Disabled when
+  `stats.invoice_count == 0`.
 
 ### 3.2 Invoices list — `InvoicesRoute(status)`
 
 ```
 ┌──────────────────────────────────┐
-│ Invoices                    ⟳    │
+│ Invoices                 ⤓  ⟳    │  ⤓ = Export to Excel (IconButton, tooltip/contentDescription)
 │ [All][Needs review][Auto][Approved]  FilterChip row (single select)
 │ ┌──────────────────────────────┐ │
 │ │▢ Kaveri Electricals ₹50,150.00│ │ InvoiceListItem: leading 40dp tile with
@@ -327,6 +333,10 @@ Services LLP (Delhi). Previews use `SampleData.kt` (FE-1) built from `contract/e
 - States: Loading skeleton ×6; Empty per filter (e.g. Needs review: "Nothing to review. Nice."; All: "No invoices yet" + Upload button); Error.
 - Expanded: two-pane with detail on the right.
 - Row title: `vendor_name ?: file_name`; subtitle: `invoice_number ?: "No number"` · formatted `invoice_date ?: created_at date`.
+- **Export to Excel** (3.8): phone = `IconButton(AppIcons.Download, contentDescription = "Export to Excel")` in the top app bar
+  before refresh; Expanded/web = `ExportExcelButton` (outlined, icon + "Export to Excel") in the list-pane header. Exports the
+  **currently selected filter chip** (`All` → no `status` param). Disabled while the list is loading or when the loaded list
+  for the filter is empty.
 
 ### 3.3 Upload + Processing — `UploadRoute`
 
@@ -491,13 +501,13 @@ Phone                                   Web expanded (inside detail pane or full
 │ Settings                     │
 │ BACKEND                      │
 │ Server URL [http://10.0.2.2:8000]
-│ [Test connection]  ● Connected · v1.0.0
+│ [Test connection]  ● Connected · v1.1.0
 │ Mode  ┌DEMO┐ Fake provider — no API key set   (or "Live · gemini-flash")
 │ [Reset to default]           │
 │ APPEARANCE                   │
 │ Theme ( System | Light | Dark )  SegmentedButton
 │ ABOUT                        │
-│ InvoiceAI 1.0 · API 1.0.0 · Built with Kotlin Multiplatform
+│ InvoiceAI 1.0 · API 1.1.0 · Built with Kotlin Multiplatform
 │ GitHub repo link (LocalUriHandler)
 └──────────────────────────────┘
 ```
@@ -508,6 +518,33 @@ Phone                                   Web expanded (inside detail pane or full
 - Demo badge: global `AppStatus.health` flow; when `demo_mode == true`, `DemoBadge` is shown in every top bar (phone)
   or at the bottom of the rail (web) and tapping it opens a tooltip/dialog "Demo mode: the backend uses a fake model.
   Set GEMINI_API_KEY on the server for real extraction."
+
+### 3.8 Export to Excel (Dashboard + Invoices list) — contract `GET /invoices/export.xlsx` (1.1.0)
+
+The server builds the workbook (sheets "Invoices" + "Line items", backend-design §8.6); the app only downloads and saves it.
+
+Flow (shared by both screens; logic in FE-1's `domain/ExportInvoices.kt`, buttons in FE-2's screens):
+1. User taps Export → VM sets `exporting = true` (button shows an 18 dp `CircularProgressIndicator`, disabled).
+2. `ExportInvoices(status)`:
+   - `repository.exportXlsx(status)` → `GET $base/invoices/export.xlsx[?status=…]` with Ktor (30 s timeout), returns
+     `ExportFile(fileName, bytes, invoiceCount)`; `fileName` parsed from `Content-Disposition` (fallback
+     `invoices.xlsx`), `invoiceCount` from `X-Invoice-Count` (fallback `-1` = unknown). Non-2xx → `UiError` (same
+     mapping as 2.3; a bad status is impossible from the UI but maps to `validation_error`).
+   - `saveExportFile(file)` (expect/actual, 6.5):
+     - **web (wasmJs):** `FileKit.download(bytes, fileName)` (filekit-core web API, verified in 0.17.1 sources) → the
+       browser downloads `invoices-YYYYMMDD.xlsx`; returns `Saved`. Fallback if that fails: `Unsupported`.
+     - **Android:** `FileKit.openFileSaver(suggestedName = fileName.removeSuffix(".xlsx"), defaultExtension = "xlsx",
+       allowedExtensions = setOf("xlsx"))` (filekit-dialogs, SAF "Create document" dialog) → `null` = `Cancelled`,
+       else `file.write(bytes)` → `Saved`. Fallback if the saver throws/unavailable: `Unsupported`.
+   - `Unsupported` → outcome `OpenUrl(repository.exportXlsxUrl(status))`: the screen opens the URL with
+     `LocalUriHandler.current.openUri(url)` (web: new tab, the `Content-Disposition: attachment` header makes it a
+     download; Android: system browser downloads it).
+3. Snackbar: `Saved` → "Exported N invoices" ("Exported 1 invoice"; if count unknown "Exported invoices.xlsx");
+   `Cancelled` → nothing; `OpenUrl` → "Opening the download in your browser…"; `Err` → "Couldn't export: {error.title}".
+4. `exporting = false`. No navigation, no state change in the list.
+
+UiState additions (FE-2): `HomeUiState.exporting: Boolean`, `InvoicesUiState.exporting: Boolean`; one-off
+`UiEvent.Snackbar(text)` / `UiEvent.OpenUrl(url)` on the existing event channel.
 
 ---
 
@@ -534,8 +571,9 @@ app/
     src/commonMain/composeResources/font/*.ttf
     src/commonMain/kotlin/com/invoiceai/
       App.kt                     @Composable fun App(container: AppContainer)   (theme + AppScaffold + NavHost)
-      di/AppContainer.kt
-      platform/Platform.kt       expect declarations (see 6.5)
+      di/AppContainer.kt, di/AppStatus.kt
+      platform/Platform.kt       expect declarations (see 6.5): defaultBaseUrl, startupBaseUrlOverride, isWeb
+      platform/ExportSaver.kt    expect suspend fun saveExportFile(file: ExportFile): SaveResult (3.8, 6.5)
       data/model/Dtos.kt         @Serializable DTOs (6.3)
       data/api/ApiClient.kt      Ktor HttpClient factory + Json
       data/api/InvoiceApi.kt     one suspend fun per operation
@@ -543,19 +581,51 @@ app/
       data/settings/SettingsStore.kt   expect class
       data/InvoiceRepositoryImpl.kt
       domain/InvoiceRepository.kt      interface (frozen, 6.2)
-      domain/PickedFile.kt, UiError.kt, Result.kt, Validation.kt (client hints), PatchBuilder.kt
+      domain/PickedFile.kt, UiError.kt, Result.kt, Validation.kt (client hints), PatchBuilder.kt,
+      domain/ExportInvoices.kt    export use case (3.8): ExportFile, SaveResult, ExportOutcome
       domain/format/Money.kt, Dates.kt, FieldNames.kt
-      navigation/Routes.kt, AppNavHost.kt, AppScaffold.kt, TopLevelDestination.kt
+      navigation/Routes.kt, AppNavHost.kt, AppScaffold.kt, TopLevelDestination.kt,
+      navigation/BrowserNavigation.kt   expect BindBrowserNavigation (6.5)
       ui/theme/Color.kt, ExtendedColors.kt, Type.kt, Shape.kt, Spacing.kt, Theme.kt, AppIcons.kt
       ui/components/…            (ownership in section 8)
       ui/screens/home/…, invoices/…, review/…, settings/…, upload/…, detail/…
       ui/preview/SampleData.kt
-    src/androidMain/kotlin/com/invoiceai/platform/…  actuals
+    src/androidMain/kotlin/com/invoiceai/platform/…  actuals (PlatformAndroid.kt, ExportSaverAndroid.kt, FilePlatformAndroid.kt)
+    src/androidMain/kotlin/com/invoiceai/navigation/BrowserNavigation.android.kt   no-op actual
     src/wasmJsMain/kotlin/com/invoiceai/main.kt       ComposeViewport(document.body!!) { App(AppContainer(...)) }
-    src/wasmJsMain/kotlin/com/invoiceai/platform/…   actuals (+ DropZone JS interop)
-    src/wasmJsMain/resources/index.html, styles.css
+    src/wasmJsMain/kotlin/com/invoiceai/platform/…   actuals (PlatformWasm.kt, ExportSaverWasm.kt, FilePlatformWasm.kt + DropZone JS interop)
+    src/wasmJsMain/kotlin/com/invoiceai/navigation/BrowserNavigation.wasmJs.kt     bindToBrowserNavigation actual
+    src/wasmJsMain/resources/index.html, styles.css   (contents below)
     src/commonTest/kotlin/…      Money, PatchBuilder, Validation, DTO round-trip vs contract/examples
 ```
+
+`composeApp/src/wasmJsMain/resources/index.html` (FE-1) — full-viewport canvas host; the script tag loads the
+webpack bundle named in 5.2 (`outputFileName = "composeApp.js"`); it sits at the end of `<body>` so
+`document.body` exists when `main()` calls `ComposeViewport(document.body!!)`:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InvoiceAI</title>
+  <link type="text/css" rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <script type="application/javascript" src="composeApp.js"></script>
+</body>
+</html>
+```
+
+`styles.css`: `html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #F7F8FA; }`
+(full viewport, no scrollbars; Compose draws everything; background = light `background` token to avoid a white flash).
+
+**kotlinx-browser fallback (FE-1):** `kotlinx.browser.window` / `document` / `localStorage` are used by the wasm actuals.
+In recent Kotlin versions these live in the separate library `org.jetbrains.kotlinx:kotlinx-browser` (latest **0.6.1**,
+Maven Central, checked 2026-12-22) instead of the wasm stdlib. If they do not resolve (or are deprecated-as-error) in
+`wasmJsMain`, add catalog entry `kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version = "0.6.1" }`
+and `wasmJsMain.dependencies { implementation(libs.kotlinx.browser) }`. Do not add it pre-emptively if the build is green.
 
 Package root `com.invoiceai`. Android: `applicationId = "com.invoiceai.app"`, androidApp namespace `com.invoiceai.android`,
 composeApp library namespace `com.invoiceai.shared`. Compose resources package: `invoiceai.composeapp.generated.resources`
@@ -607,7 +677,8 @@ class AppContainer(val settingsStore: SettingsStore) {
     val httpClient: HttpClient                      // = createHttpClient(), created once; also used by Coil
     val api: InvoiceApi                             // = InvoiceApi(httpClient, baseUrl)
     val repository: InvoiceRepository               // = InvoiceRepositoryImpl(api)
-    val appStatus: AppStatus                        // health flow + needsReviewCount flow; refresh()
+    val appStatus: AppStatus                        // health flow + needsReviewCount flow; refresh()  (di/AppStatus.kt)
+    val exportInvoices: ExportInvoices              // = ExportInvoices(repository)  (Export to Excel, 3.8)
     val appScope: CoroutineScope                    // SupervisorJob() + Dispatchers.Main
 }
 ```
@@ -829,7 +900,7 @@ object AppTheme { val extended: ExtendedColors @Composable get() }   // AppTheme
 object Space { val xxs = 2.dp; val xs = 4.dp; val sm = 8.dp; val md = 12.dp; val lg = 16.dp; val xl = 24.dp; val xxl = 32.dp; val xxxl = 48.dp }
 object AppTypeScale { val mono: TextStyle @Composable get(); val money: TextStyle @Composable get() /* titleMedium + tnum */ }
 object AppIcons { val Home: ImageVector; val List; val Inbox; val Settings; val Upload; val Camera; val Description; val CheckCircle;
-                  val Warning; val Error; val AutoAwesome; val ArrowBack; val Edit; val Refresh; val Add; val Close; val Delete }
+                  val Warning; val Error; val AutoAwesome; val ArrowBack; val Edit; val Refresh; val Add; val Close; val Delete; val Download }
 fun InvoiceStatus.colors(ext: ExtendedColors): StatusColors; fun InvoiceStatus.label(): String; fun InvoiceStatus.icon(): ImageVector
 ```
 
@@ -845,7 +916,18 @@ interface InvoiceRepository {
     suspend fun approve(id: String): Outcome<Invoice>
     suspend fun stats(): Outcome<Stats>
     fun fileUrl(id: String): String        // "${baseUrl}/invoices/$id/file"
+    suspend fun exportXlsx(status: InvoiceStatus? = null): Outcome<ExportFile>   // GET /invoices/export.xlsx (3.8)
+    fun exportXlsxUrl(status: InvoiceStatus? = null): String  // "${baseUrl}/invoices/export.xlsx" + ("?status=${status.wire}" if non-null)
 }
+data class ExportFile(val fileName: String, val bytes: ByteArray, val invoiceCount: Int /* -1 = header missing */)
+sealed interface SaveResult { data object Saved : SaveResult; data object Cancelled : SaveResult
+    data object Unsupported : SaveResult; data class Failed(val error: UiError) : SaveResult }
+sealed interface ExportOutcome { data class Saved(val count: Int, val fileName: String) : ExportOutcome
+    data object Cancelled : ExportOutcome; data class OpenUrl(val url: String) : ExportOutcome
+    data class Err(val error: UiError) : ExportOutcome }
+class ExportInvoices(private val repository: InvoiceRepository,
+                     private val save: suspend (ExportFile) -> SaveResult = ::saveExportFile) {
+    suspend operator fun invoke(status: InvoiceStatus?): ExportOutcome }   // flow in 3.8; container exposes `exportInvoices`
 data class PickedFile(val name: String, val bytes: ByteArray, val mimeType: String)  // best guess: mimeForFileName(name) ?: "application/octet-stream"; thumbnail only
 sealed interface Outcome<out T> { data class Ok<T>(val value: T) : Outcome<T>; data class Err(val error: UiError) : Outcome<Nothing> }
 data class UiError(val kind: Kind, val code: String?, val title: String, val message: String, val httpStatus: Int?) {
@@ -856,7 +938,7 @@ object ClientChecks { fun hints(fields: InvoiceFields): List<Issue> /* mirrors b
 fun mimeForFileName(name: String): String?  // png→image/png, jpg/jpeg→image/jpeg, webp→image/webp, pdf→application/pdf, else null
 ```
 
-`AppStatus` (FE-1): `val health: StateFlow<Health?>`, `val needsReviewCount: StateFlow<Int>`, `fun refresh()` (calls
+`AppStatus` (FE-1, file `di/AppStatus.kt`): `val health: StateFlow<Health?>`, `val needsReviewCount: StateFlow<Int>`, `fun refresh()` (calls
 /health + /stats; called on start, after upload/patch/approve, and on Settings save).
 
 ### 6.3 DTOs — `data/model/Dtos.kt` (FE-1; mirrors `contract/openapi.yaml` exactly)
@@ -940,12 +1022,20 @@ keys (null allowed) — `explicitNulls = false` would drop `"description": null`
   (`"description": null` included); deleting every line item sends `"line_items": []`, never `null` (the server rejects null).
   commonTest: the encoded patch for a line with null description contains `"description":null`, and an emptied list encodes as `[]`.
 - List: `GET $base/invoices` with `parameter("status", status?.wire)`, `limit`, `offset`.
+- Export (3.8): `InvoiceApi.exportXlsxUrl(status: InvoiceStatus?): String` builds the absolute URL (same base, `status`
+  query only when non-null); `suspend fun InvoiceApi.downloadExport(status: InvoiceStatus?): ExportFile` does
+  `client.get(exportXlsxUrl(status))`, expects 200, reads `bodyAsBytes()`, `fileName` from
+  `headers[HttpHeaders.ContentDisposition]` (regex `filename="([^"]+)"`, fallback `invoices.xlsx`), `invoiceCount` from
+  `headers["X-Invoice-Count"]?.toIntOrNull() ?: -1`; non-2xx → `ErrorEnvelope` → `ApiException` as for every call. On web
+  the backend must expose these headers via CORS (contract 1.1.0 does: `Content-Disposition`, `X-Invoice-Count`).
 - Coil image loader: `setSingletonImageLoaderFactory { ctx -> ImageLoader.Builder(ctx).components { add(KtorNetworkFetcherFactory(container.httpClient)) }.crossfade(true).build() }` in `App`
   (`container.httpClient` is the shared client from 4.2).
 
 ### 6.5 expect/actual points
 
-| Declaration (commonMain, `com.invoiceai.platform`) | Android actual | wasmJs actual | Owner |
+Package `com.invoiceai.platform` unless the row says otherwise.
+
+| Declaration (commonMain) | Android actual | wasmJs actual | Owner |
 |---|---|---|---|
 | `expect fun defaultBaseUrl(): String` | `"http://10.0.2.2:8000"` | `"http://${window.location.hostname.ifEmpty { "localhost" }}:8000"` → `http://localhost:8000` in dev | FE-1 |
 | `expect fun startupBaseUrlOverride(): String?` | `null` | `URLSearchParams(window.location.search).get("api")` trimmed, trailing `/` removed, only if it starts with `http://` or `https://`; else `null` | FE-1 |
@@ -953,7 +1043,8 @@ keys (null allowed) — `explicitNulls = false` would drop `"description": null`
 | `expect class SettingsStore { fun getString(key: String): String?; fun putString(key: String, value: String) }` | `SharedPreferences("invoiceai")`, ctor takes `Context` | `kotlinx.browser.localStorage` (no-arg ctor) | FE-1 |
 | `@Composable expect fun rememberCameraLauncher(onResult: (PickedFile?) -> Unit, onError: (UiError) -> Unit): (() -> Unit)?` | FileKit `rememberCameraPickerLauncher` → `PlatformFile.readBytes()`, name `photo_<millis>.jpg`, mime `image/jpeg` | returns `null` (button hidden) | FE-3 |
 | `@Composable expect fun Modifier.fileDropTarget(enabled: Boolean, onDragActive: (Boolean) -> Unit, onDropped: (PickedFile) -> Unit): Modifier` | returns `this` (no-op) | registers `dragenter/dragover/dragleave/drop` on `document` in a `DisposableEffect`, `preventDefault()`, takes first `File`, reads with `FileReader.readAsArrayBuffer` → `Int8Array` → `ByteArray` (loop copy), mime from name | FE-3 |
-| `@Composable expect fun BindBrowserNavigation(navController: NavHostController)` | no-op | `LaunchedEffect(navController) { navController.bindToBrowserNavigation() }` or no-op if API missing (see 4.3) | FE-2 |
+| `@Composable expect fun BindBrowserNavigation(navController: NavHostController)` — package **`com.invoiceai.navigation`**, file `commonMain/.../navigation/BrowserNavigation.kt` | no-op, `androidMain/.../navigation/BrowserNavigation.android.kt` | `LaunchedEffect(navController) { navController.bindToBrowserNavigation() }` or no-op if API missing (see 4.3), `wasmJsMain/.../navigation/BrowserNavigation.wasmJs.kt` | FE-2 |
+| `expect suspend fun saveExportFile(file: ExportFile): SaveResult` — file `platform/ExportSaver.kt` | `ExportSaverAndroid.kt`: `FileKit.openFileSaver(suggestedName, defaultExtension = "xlsx", allowedExtensions = setOf("xlsx"))` → `null` ⇒ `Cancelled`; else `file.write(bytes)` ⇒ `Saved`; exception ⇒ `Unsupported` (caller falls back to opening the URL) | `ExportSaverWasm.kt`: `FileKit.download(file.bytes, file.fileName)` ⇒ `Saved`; exception ⇒ `Unsupported` | FE-1 |
 
 Base URL resolution (in `AppContainer` init, FE-1): `startupBaseUrlOverride()?.also { settingsStore.putString(KEY_BASE_URL, it) }
 ?: settingsStore.getString(KEY_BASE_URL) ?: defaultBaseUrl()`. So the GitHub Pages build is opened once as
@@ -1021,6 +1112,7 @@ invoice_date "Invoice date", currency "Currency", line_items "Line items", subto
 | `KpiCards.kt` | `KpiHeroCard(stats)`, `StatusCountCard(status, count, onClick)`, `EvalCard(eval: EvalSummary?, avgLatencyMs)`, `MetricBar(label, value)` | FE-2 |
 | `StateViews.kt` | `EmptyState(...)`, `ErrorState(error, onRetry, onOpenSettings?)`, `SkeletonBox(modifier)`, `ListSkeleton(rows)` | FE-2 |
 | `ListDetailLayout.kt` | `ListDetailLayout(list, detail, listWidth = 400.dp)` | FE-2 |
+| `ExportExcelButton.kt` | `ExportExcelButton(exporting: Boolean, enabled: Boolean, onClick, compact: Boolean = false, modifier)` — outlined, `AppIcons.Download` + "Export to Excel" (compact: 36 dp tall, still 48 dp touch target) | FE-2 |
 | `ConfidenceBar.kt` | `ConfidenceBar(value: Double?, modifier)` | FE-3 |
 | `FieldRow.kt` | `FieldRow(label, value: String, confidence: Double?, issues: List<Issue>, mono = false)` | FE-3 |
 | `IssueSummaryCard.kt` | `IssueSummaryCard(issues, onIssueClick: (Issue) -> Unit)` | FE-3 |
@@ -1048,7 +1140,10 @@ flowchart LR
 ### FE-1 — Scaffold, theme, network (start immediately; first push within ~30 min: Gradle + DTOs + theme + repository interface)
 Owns: `app/settings.gradle.kts`, `app/build.gradle.kts`, `app/gradle.properties`, `app/gradle/**`, `app/gradlew*`, `app/.gitignore`,
 `app/androidApp/**`, `app/composeApp/build.gradle.kts`, `composeApp/src/commonMain/composeResources/**`,
-`commonMain/.../App.kt`, `di/**`, `platform/Platform.kt` (only `defaultBaseUrl`, `isWeb`), `data/**`, `domain/**`,
+`commonMain/.../App.kt`, `di/**` (incl. `di/AppContainer.kt`, `di/AppStatus.kt`), `platform/Platform.kt` (only `defaultBaseUrl`,
+`startupBaseUrlOverride`, `isWeb`), `platform/ExportSaver.kt` + actuals `androidMain/.../platform/ExportSaverAndroid.kt` and
+`wasmJsMain/.../platform/ExportSaverWasm.kt`, `data/**` (incl. `InvoiceApi.exportXlsxUrl()` / `downloadExport()` and the repository
+`exportXlsx` / `exportXlsxUrl`), `domain/**` (incl. `domain/ExportInvoices.kt`),
 `ui/theme/**`, `ui/preview/SampleData.kt`, `androidMain/.../platform/PlatformAndroid.kt`, `androidMain/.../data/settings/**`,
 `wasmJsMain/.../main.kt`, `wasmJsMain/.../platform/PlatformWasm.kt`, `wasmJsMain/.../data/settings/**`, `wasmJsMain/resources/**`,
 `commonTest/**` for its own code.
@@ -1059,9 +1154,12 @@ call it — the integration agent resolves ordering. (FE-2 must create `navigati
 `@Composable fun AppNavHost(container: AppContainer)` as its first file.)
 
 ### FE-2 — App shell + list screens
-Owns: `navigation/**` (Routes, AppNavHost, AppScaffold, TopLevelDestination, `BindBrowserNavigation` expect + both actuals in
-`androidMain/.../navigation/` and `wasmJsMain/.../navigation/`), `ui/screens/home/**`, `ui/screens/invoices/**`,
-`ui/screens/review/**`, `ui/screens/settings/**`, components marked FE-2 in section 7.
+Owns: `navigation/**` (Routes, AppNavHost, AppScaffold, TopLevelDestination, `navigation/BrowserNavigation.kt` with the
+`BindBrowserNavigation` expect + both actuals `androidMain/.../navigation/BrowserNavigation.android.kt` and
+`wasmJsMain/.../navigation/BrowserNavigation.wasmJs.kt`), `ui/screens/home/**`, `ui/screens/invoices/**`,
+`ui/screens/review/**`, `ui/screens/settings/**`, components marked FE-2 in section 7 (incl. `ExportExcelButton.kt`).
+Export to Excel (3.8): the Dashboard and Invoices-list buttons, `exporting` UiState, snackbar / `OpenUrl` handling in those
+screens; calls FE-1's `container.exportInvoices(status)` only (no Ktor or FileKit code in FE-2 files).
 Calls FE-3 entry points with these frozen signatures:
 ```kotlin
 @Composable fun UploadScreen(container: AppContainer, onUploaded: (invoiceId: String) -> Unit, onBack: () -> Unit)
@@ -1084,6 +1182,10 @@ via FE-1; keep every composable previewable (`XContent` + `SampleData`); no hard
 2. With backend in demo mode: web at `localhost:8080` and Android emulator (`10.0.2.2:8000`) can upload, see a needs_review invoice
    with red fields, edit total, save (issues cleared), approve; dashboard counts change.
 3. DTO round-trip tests pass against every `contract/examples/*.json`.
+4. Export to Excel: on web the Invoices list with filter "Needs review" downloads `invoices-YYYYMMDD.xlsx` and shows
+   "Exported N invoices" (N = rows in that filter); on Android the save dialog appears and the snackbar shows the count.
+   commonTest (FE-1): `exportXlsxUrl(null)` / `exportXlsxUrl(NeedsReview)` strings; `downloadExport` with Ktor `MockEngine`
+   parses filename + count headers and maps a 422 envelope to `UiError`.
 
 ---
 

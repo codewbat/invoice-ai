@@ -1,6 +1,6 @@
 # InvoiceAI — backend system design
 
-Date: 2026-12-22 · Refines `docs/design.md` · Implements `contract/openapi.yaml` (v1.0.0)
+Date: 2026-12-22 · Refines `docs/design.md` · Implements `contract/openapi.yaml` (v1.1.0 — adds `GET /invoices/export.xlsx`, §8.6)
 
 This document is the build spec for `backend/` and `evals/`. A builder implements
 directly from it. Where this doc and `contract/openapi.yaml` disagree, **the contract
@@ -23,6 +23,7 @@ wins** — raise it, do not silently diverge.
 | Evals | 20 synthetic invoices (Pillow, seeded), ground truth JSON, `run_evals.py` → `evals/results.json` + `results.md`; `/stats` reads `results.json` |
 | Honesty | Only full-dataset real-provider runs write `results.json`; fake runs write `results.fake.*`, partial runs `results.partial.*`, so the dashboard never shows fake or partial accuracy |
 | Failure | Retries exhausted / non-retryable LLM error → 502 `extraction_failed`, nothing stored (contract) |
+| Excel export | `GET /invoices/export.xlsx?status=` built in memory with openpyxl (`services/export_service.py`, B1), §8.6 |
 
 ---
 
@@ -44,6 +45,7 @@ id checked via web search on 2026-12-22: the newest Flash in the Gemini API chan
 | google-genai | 3.12.0 | Gemini SDK |
 | pypdfium2 | 5.16.0 | PDF → PNG |
 | pillow | 13.0.0 | image handling + eval generator |
+| openpyxl | 3.1.5 | Excel export (`/invoices/export.xlsx`); latest stable on PyPI 2026-12-22 (3.2.0b1 is a pre-release — do not use); pulls `et-xmlfile` |
 | httpx | 0.28.1 | TestClient (dev) — Starlette 1.11.2 (pulled by fastapi 0.168.4) declares `httpx>=0.27,<0.29` for its test client; 0.29.0 is outside that range (checked on PyPI 2026-12-22) |
 | pytest | 9.2.0 | tests (dev) |
 | jsonschema | 4.26.0 | contract tests (dev) |
@@ -87,6 +89,7 @@ dependencies = [
   "google-genai==3.12.0",
   "pypdfium2==5.16.0",
   "pillow==13.0.0",
+  "openpyxl==3.1.5",
 ]
 
 [dependency-groups]
@@ -147,13 +150,14 @@ backend/
       storage.py            FileStore: save(id, mime, data) -> rel_path; path_for(rel); sanitize_filename()
       invoice_service.py    InvoiceService: upload/list/get/patch/approve + row_to_invoice()
       stats_service.py      compute_stats(rows, evals_dir) -> Stats; load_latest_eval()
+      export_service.py     build_workbook(invoices) -> bytes; export_filename(today) (§8.6)
     api/
       __init__.py
       deps.py               get_settings_dep, get_service (from app.state)
       routes/
         __init__.py
         health.py           GET /health
-        invoices.py         POST/GET /invoices, GET/PATCH /invoices/{id}, POST /approve, GET /file
+        invoices.py         POST/GET /invoices, GET /invoices/export.xlsx, GET/PATCH /invoices/{id}, POST /approve, GET /file
         stats.py            GET /stats
     llm/
       __init__.py
@@ -184,7 +188,7 @@ backend/
             test_imaging.py test_fake_provider.py test_gemini_mapping.py test_stats_service.py
     graph/  test_pipeline.py
     api/    test_health.py test_upload.py test_list_get.py test_patch.py test_approve.py
-            test_file.py test_stats.py test_errors.py test_cors.py
+            test_file.py test_stats.py test_errors.py test_cors.py test_export.py
     contract/ test_examples.py test_routes_parity.py test_live_responses.py
     evals/  test_metrics.py test_generator.py
 evals/
@@ -271,7 +275,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]      # .../invoice-ai/backend
 REPO_DIR = BACKEND_DIR.parent                          # .../invoice-ai
-API_VERSION = "1.0.0"                                  # == contract info.version
+API_VERSION = "1.1.0"                                  # == contract info.version
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8",
@@ -1109,6 +1113,8 @@ class InvoiceRepo:
         # ORDER BY created_at DESC, id DESC
     def save(self, row: InvoiceRow) -> InvoiceRow       # merge + commit + refresh
     def all(self) -> list[InvoiceRow]                   # for stats (small data)
+    def list_all(self, status: str | None) -> list[InvoiceRow]
+        # export: no limit; same ORDER BY created_at DESC, id DESC
 ```
 Each method opens its own `Session(engine)`; `expire_on_commit=False`.
 
@@ -1171,10 +1177,11 @@ def create_app(settings: Settings | None = None, *, provider: LLMProvider | None
         allow_origins=["*"] if "*" in origins else origins,
         allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
         allow_headers=["Content-Type"],
-        expose_headers=["Location", "Content-Disposition"],
+        expose_headers=["Location", "Content-Disposition", "X-Invoice-Count"],
         allow_credentials=False)
     register_error_handlers(app)
     app.include_router(health.router); app.include_router(invoices.router); app.include_router(stats.router)
+    # inside routes/invoices.py the export route is declared BEFORE "/invoices/{id}" (§8.3)
     return app
 
 app = create_app()
@@ -1284,6 +1291,23 @@ headers={"Content-Disposition": f'inline; filename="{row.file_name}"'})`.
   → None (log a warning). Read on every request (file is tiny). Never reads
   `results.fake.json`.
 
+**`GET /invoices/export.xlsx`** (contract 1.1.0) `status: InvoiceStatus | None = None` (bad value →
+422 `validation_error`, same as the list). **Declare this route in `routes/invoices.py` before
+`GET /invoices/{id}`** — Starlette matches in declaration order and `id: uuid.UUID` would turn
+`export.xlsx` into a 422. Handler (sync `def`, B1):
+```python
+@router.get("/invoices/export.xlsx", response_class=Response,
+            responses={200: {"content": {XLSX_MIME: {}}, "description": "The workbook"}})
+def export_xlsx(status: InvoiceStatus | None = None, svc=Depends(get_service)) -> Response:
+    invoices = svc.export_rows(status)            # repo.list_all(status) → [row_to_invoice(r)]
+    data = build_workbook(invoices)
+    return Response(content=data, media_type=XLSX_MIME, headers={
+        "Content-Disposition": f'attachment; filename="{export_filename(svc.today())}"',
+        "X-Invoice-Count": str(len(invoices))})
+```
+`XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`. `svc.today()`
+returns `today_fn()` (injected in tests → `invoices-20261222.xlsx`). Workbook spec: §8.6.
+
 `row_to_invoice(row)`: build `Invoice` from row (fields via `InvoiceFields.model_validate`,
 issues via `Issue.model_validate`, confidence filtered to known keys).
 
@@ -1293,7 +1317,8 @@ issues via `Issue.model_validate`, confidence filtered to known keys).
 - Pillow `Image.MAX_IMAGE_PIXELS = 50_000_000`; `DecompressionBombWarning` is promoted to an
   error inside `prepare_image` (§5.3) → 400 `corrupt_file`.
 - CORS from `CORS_ORIGINS`; methods GET/POST/PATCH/OPTIONS; header Content-Type; no
-  credentials; exposes `Location`, `Content-Disposition`. `*` is accepted in any mode but
+  credentials; exposes `Location`, `Content-Disposition`, `X-Invoice-Count` (the web app reads
+  the export count/filename from them). `*` is accepted in any mode but
   logs a startup warning unless the provider is `fake` (contract: `*` is meant for demo mode).
   500 responses carry CORS headers (catch-all middleware, §8.1).
 
@@ -1304,6 +1329,49 @@ line per successful upload: `pipeline_done invoice_id=%s model=%s attempts=%d st
 and one WARNING per `ExtractionFailedError` (`attempts`, `reason`). Never log field values,
 model output, file bytes, file names or the API key. structlog / request-id middleware /
 LangSmith are out of scope for v1 (architecture §7.4).
+
+### 8.6 Excel export — `app/services/export_service.py` (B1)
+
+Pure functions, no I/O besides an in-memory `BytesIO`; built with **openpyxl 3.1.5**
+(`Workbook()`, not write-only mode — the workbook is small and needs autofilter/widths).
+
+```python
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+INVOICE_COLUMNS = ["id", "status", "vendor_name", "vendor_gstin", "invoice_number", "invoice_date",
+                   "currency", "subtotal", "tax_total", "total", "issue_count", "issue_codes",
+                   "created_at", "approved_at"]
+LINE_COLUMNS = ["invoice_id", "invoice_number", "index", "description", "quantity", "unit_price", "amount"]
+INR_FORMAT = '"₹"#,##0.00'; MONEY_FORMAT = "#,##0.00"
+DATE_FORMAT = "yyyy-mm-dd"; DATETIME_FORMAT = "yyyy-mm-dd hh:mm:ss"
+def export_filename(today: date) -> str: return f"invoices-{today:%Y%m%d}.xlsx"
+def build_workbook(invoices: list[Invoice]) -> bytes
+```
+
+Rules (the contract operation description is the source of truth; this is the how):
+1. Sheet 1 title `"Invoices"` (the default active sheet, renamed), sheet 2 `"Line items"`
+   (`wb.create_sheet`). Header row = the column names above, verbatim, `Font(bold=True)`.
+2. One "Invoices" row per invoice in the given order (newest first). `status` is the wire string.
+   `issue_count = len(issues)`; `issue_codes = ", ".join(dict.fromkeys(i.code for i in issues))`
+   or `None` when empty.
+3. Money cells (subtotal, tax_total, total; unit_price, amount): `float(Decimal)` or `None`;
+   `number_format = INR_FORMAT` if `currency in (None, "INR")` else `MONEY_FORMAT`.
+   `quantity`: float as is, format `General`.
+4. `invoice_date`: `date.fromisoformat(v)` when it parses → date cell, `DATE_FORMAT`; else the raw
+   string; `None` → empty. `created_at` / `approved_at`: timezone-naive UTC `datetime`
+   (openpyxl rejects tz-aware datetimes), `DATETIME_FORMAT`.
+5. "Line items": for each invoice (same order), for `index, li in enumerate(fields.line_items)`:
+   `invoice_id, invoice_number, index, description, quantity, unit_price, amount`.
+6. Both sheets: `ws.freeze_panes = "A2"`; `ws.auto_filter.ref = f"A1:{get_column_letter(ncols)}{max(1, nrows)}"`
+   (`nrows` includes the header, so an empty export filters `A1:N1` / `A1:G1`);
+   column width = `min(60, max(len(header), max(len(display_text(cell)))) + 2)` where
+   `display_text` is `f"{v:,.2f}"` for money, `yyyy-mm-dd[ hh:mm:ss]` for dates, `str(v)` otherwise.
+7. `buf = BytesIO(); wb.save(buf); return buf.getvalue()`.
+8. Empty input → valid workbook with only the two header rows. Never write formulas; text that
+   starts with `=`, `+`, `-` or `@` (vendor names, descriptions) is written with
+   `cell.data_type = "s"` after assignment so Excel never evaluates it (CSV/formula injection guard).
+
+`InvoiceService.export_rows(status: str | None) -> list[Invoice]` = `[row_to_invoice(r) for r in repo.list_all(status)]`;
+`InvoiceService.today() -> date` = `self.today_fn()`. Both live in `invoice_service.py` (B1).
 
 ---
 
@@ -1462,6 +1530,7 @@ def prf(tp, n_pred, n_truth) -> tuple[float, float, float]   # 0/0 → 1.0 when 
 | `unit/test_sniff.py`, `test_storage.py` | B1 | each magic, unknown → None; filename sanitising; path scheme; traversal guard |
 | `unit/test_stats_service.py` | B1 | grouping, UNKNOWN currency, sort, avg None, latest_eval missing/invalid/valid |
 | `api/*` | B1 | every status code in the contract: 201+Location, 400 missing/empty/corrupt (incl. `file` sent as a text field → 400 `missing_file`), 415 details contain `received` + `allowed`, 500 envelope with CORS header, 413, 415, 502 (provider that always raises), 404, 409, 422 (bad uuid, bad limit, empty patch, extra key, `line_items: null`), PATCH merge (absent vs null, confidence=1.0, re-validation, status rules), approve twice, file download headers, CORS preflight from allowed origin |
+| `api/test_export.py` | B1 | `GET /invoices/export.xlsx`: 200, `content-type` = xlsx mime, `content-disposition` = `attachment; filename="invoices-20261222.xlsx"` (fixed_today), `x-invoice-count`; `openpyxl.load_workbook(BytesIO(body))` has sheets `["Invoices", "Line items"]` with the exact header rows; row counts (invoices + 1, sum of line items + 1) after uploading 2 invoices; `?status=needs_review` keeps only those rows; `?status=bogus` → 422 envelope; empty DB → headers only; header bold, `freeze_panes == "A2"`, autofilter set, money cell `number_format` for INR; CORS `access-control-expose-headers` contains `Content-Disposition` for an allowed origin; the route is not shadowed by `/invoices/{id}` |
 | `unit/test_normalize.py`, `test_imaging.py`, `test_fake_provider.py`, `test_gemini_mapping.py` | B2 | date formats, currency map, bad money → extraction_errors; PDF page 1 → PNG, corrupt → error, downscale; fake hash/stem/canned determinism; Gemini error→retryable mapping (monkeypatched client) |
 | `graph/test_pipeline.py` | B2 | fake happy path → auto_approved; canned #2 → needs_review; `FlakyProvider` fails twice then succeeds → attempts=3; always-retryable → ExtractionFailedError after 3; non-retryable → after 1; a recording `sleep_fn` receives backoff args `[1.0, 2.0]` when base=1 |
 | `unit/test_rules.py` | B3 | each rule: pass, fail at tolerance boundary (diff 1.00 passes, 1.01 fails), null handling, message text, issue order, GSTIN valid/invalid samples, future date with injected today; a line with `amount` None → `missing_field` on `line_items[i].amount` (not duplicated when already in extraction_errors); subtotal None + lines + mismatching total → `total_mismatch` via sum of amounts; `low_confidence` not raised for a null field |
@@ -1469,6 +1538,20 @@ def prf(tp, n_pred, n_truth) -> tuple[float, float, float]   # 0/0 → 1.0 when 
 | `contract/test_routes_parity.py` | B3 | openapi.yaml passes `openapi_spec_validator.validate`; every path+method in the yaml exists in `app.openapi()` and vice versa |
 | `contract/test_live_responses.py` | B3 | drive the app with TestClient (upload png+pdf, list, get, patch, approve, stats, health, and 400/404/409/413/415/422 errors) and validate each body against the contract schema |
 | `evals/test_metrics.py`, `test_generator.py` | B3 | metric functions; generator with `--count 3` into tmp produces images + JSON whose arithmetic matches `expected_status` via `validate_invoice` |
+
+Test import paths and the module-level app (read before writing tests):
+- `evals/` is **not** on pytest's `pythonpath` (only `.` = `backend/`). B3 adds
+  `tests/evals/conftest.py` that inserts `REPO_DIR / "evals"` at the front of `sys.path`
+  (`REPO_DIR = Path(__file__).resolve().parents[3]`), and the eval tests import `metrics` and
+  `generate` as **top-level modules** (`import metrics`, `import generate`), not `evals.metrics`.
+- `evals/generate.py` exposes `main(argv: list[str] | None = None) -> int` (argparse on `argv`);
+  `test_generator.py` calls `generate.main(["--count", "3", "--out", str(tmp_path)])` in-process
+  (no subprocess) and asserts on the files written.
+- `app/main.py` has a module-level `app = create_app()` which, on import, resolves the default
+  settings and creates `backend/data/` (DB + uploads). Tests must not rely on (or import) the
+  module-level `app`; they import `create_app` and build their own app from the `settings`
+  fixture (tmp paths). Importing `app.main` is unavoidable to get `create_app`, so the side
+  effect is accepted (`backend/data/` is git-ignored); no test asserts anything about it.
 
 Schema validator helper (in `tests/contract/_schema.py`):
 
@@ -1496,7 +1579,7 @@ in §4 must change, message the integration agent, who updates this doc first.
 
 | Builder | Owns (exclusive) |
 |---|---|
-| **B1 — API + storage + foundation** | `backend/pyproject.toml`, `uv.lock`, `.env.example`, `.gitignore`, `app/__init__.py`, `app/main.py`, `app/schemas.py`, `app/errors.py`, `app/core/**`, `app/db/**`, `app/services/**`, `app/api/**`, `tests/conftest.py`, `tests/unit/test_money.py`, `test_sniff.py`, `test_storage.py`, `test_stats_service.py`, `tests/api/**` |
+| **B1 — API + storage + foundation** | `backend/pyproject.toml`, `uv.lock`, `.env.example`, `.gitignore`, `app/__init__.py`, `app/main.py`, `app/schemas.py`, `app/errors.py`, `app/core/**`, `app/db/**` (incl. `InvoiceRepo.list_all`), `app/services/**` (incl. `export_service.py`, §8.6), `app/api/**` (incl. the export route), `tests/conftest.py`, `tests/unit/test_money.py`, `test_sniff.py`, `test_storage.py`, `test_stats_service.py`, `tests/api/**` (incl. `test_export.py`) |
 | **B2 — LangGraph + LLM** | `app/llm/**`, `app/graph/**`, `tests/graph/**`, `tests/unit/test_normalize.py`, `test_imaging.py`, `test_fake_provider.py`, `test_gemini_mapping.py` |
 | **B3 — Validation + evals + contract tests** | `app/validation/**`, `evals/**` (generate.py, metrics.py, run_evals.py, README.md, data/, results.*), `tests/unit/test_rules.py`, `tests/contract/**`, `tests/evals/**` |
 

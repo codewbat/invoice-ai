@@ -1,0 +1,39 @@
+{
+  "id": "inv_011",
+  "file": "inv_011.png",
+  "layout": "receipt",
+  "gst": false,
+  "fields": {
+    "vendor_name": "Northwind Cloud LLC",
+    "vendor_gstin": null,
+    "invoice_number": "NCL/2025/4174",
+    "invoice_date": "2025-01-29",
+    "currency": "USD",
+    "line_items": [
+      {
+        "description": "Consulting hours",
+        "quantity": 2.5,
+        "unit_price": 141.63,
+        "amount": 354.08
+      },
+      {
+        "description": "Webinar hosting fee",
+        "quantity": 6.0,
+        "unit_price": 411.0,
+        "amount": 2466.0
+      },
+      {
+        "description": "Cloud storage 1TB",
+        "quantity": 2.5,
+        "unit_price": 9.94,
+        "amount": 24.85
+      }
+    ],
+    "subtotal": 2844.93,
+    "tax_total": null,
+    "total": 2844.93
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

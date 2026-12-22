@@ -1,0 +1,39 @@
+{
+  "id": "inv_012",
+  "file": "inv_012.png",
+  "layout": "classic",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Coastal Packaging Pvt Ltd",
+    "vendor_gstin": "37VXXPC3228L2Z4",
+    "invoice_number": "26-27/9325",
+    "invoice_date": "2026-06-17",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Extension board 6-way",
+        "quantity": 11.0,
+        "unit_price": 506.0,
+        "amount": 5566.0
+      },
+      {
+        "description": "Ceiling fan 1200mm",
+        "quantity": 9.0,
+        "unit_price": 2361.0,
+        "amount": 21249.0
+      },
+      {
+        "description": "Printer servicing",
+        "quantity": 7.0,
+        "unit_price": 728.1,
+        "amount": 5096.7
+      }
+    ],
+    "subtotal": 31911.7,
+    "tax_total": 5744.11,
+    "total": 37655.81
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

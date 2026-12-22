@@ -1,0 +1,29 @@
+{
+  "id": "inv_013",
+  "file": "inv_013.png",
+  "layout": "modern",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Krishna Stationers",
+    "vendor_gstin": "29NZSPK5279O2ZS",
+    "invoice_number": "INV-00758",
+    "invoice_date": "2025-11-08",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Wireless mouse",
+        "quantity": 4.0,
+        "unit_price": 446.56,
+        "amount": 1886.24
+      }
+    ],
+    "subtotal": 1886.24,
+    "tax_total": 339.52,
+    "total": 2225.76
+  },
+  "expected_status": "needs_review",
+  "injected_errors": [
+    "line_amount_mismatch"
+  ],
+  "notes": "one row amount printed 100 higher than quantity x rate; subtotal = sum of printed amounts"
+}

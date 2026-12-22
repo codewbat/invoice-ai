@@ -1,0 +1,33 @@
+{
+  "id": "inv_006",
+  "file": "inv_006.png",
+  "layout": "modern",
+  "gst": true,
+  "fields": {
+    "vendor_name": "Deccan Print House",
+    "vendor_gstin": "36ACYCD2724N2ZU",
+    "invoice_number": "DPH-INV-9106",
+    "invoice_date": "2025-02-21",
+    "currency": "INR",
+    "line_items": [
+      {
+        "description": "Corrugated box 5-ply",
+        "quantity": 5.0,
+        "unit_price": 62.27,
+        "amount": 311.35
+      },
+      {
+        "description": "A4 copier paper (ream)",
+        "quantity": 12.0,
+        "unit_price": 436.69,
+        "amount": 5240.28
+      }
+    ],
+    "subtotal": 5551.63,
+    "tax_total": 277.58,
+    "total": 5829.21
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}

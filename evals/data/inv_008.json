@@ -1,0 +1,57 @@
+{
+  "id": "inv_008",
+  "file": "inv_008.png",
+  "layout": "classic",
+  "gst": false,
+  "fields": {
+    "vendor_name": "Van Dijk Supplies BV",
+    "vendor_gstin": null,
+    "invoice_number": "VDS/2025/4334",
+    "invoice_date": "2025-09-02",
+    "currency": "EUR",
+    "line_items": [
+      {
+        "description": "Translation (1000 words)",
+        "quantity": 10.0,
+        "unit_price": 66.0,
+        "amount": 660.0
+      },
+      {
+        "description": "Cloud storage 1TB",
+        "quantity": 9.0,
+        "unit_price": 13.0,
+        "amount": 117.0
+      },
+      {
+        "description": "Printer paper (box)",
+        "quantity": 4.0,
+        "unit_price": 30.0,
+        "amount": 120.0
+      },
+      {
+        "description": "Data pipeline setup",
+        "quantity": 9.0,
+        "unit_price": 3973.17,
+        "amount": 35758.53
+      },
+      {
+        "description": "Support add-on",
+        "quantity": 2.5,
+        "unit_price": 44.52,
+        "amount": 111.3
+      },
+      {
+        "description": "Pro plan seat (monthly)",
+        "quantity": 2.0,
+        "unit_price": 17.5,
+        "amount": 35.0
+      }
+    ],
+    "subtotal": 36801.83,
+    "tax_total": 7728.38,
+    "total": 44530.21
+  },
+  "expected_status": "auto_approved",
+  "injected_errors": [],
+  "notes": ""
+}
