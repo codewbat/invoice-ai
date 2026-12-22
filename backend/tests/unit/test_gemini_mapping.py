@@ -54,6 +54,16 @@ def test_api_error_mapping(code, retryable):
     assert str(code) in str(ei.value) and "test-key" not in str(ei.value)
 
 
+def test_daily_quota_429_not_retryable():
+    body = {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED",
+                      "details": [{"violations": [
+                          {"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}
+    p, _ = _provider(genai_errors.ClientError(429, body))
+    with pytest.raises(LLMError) as ei:
+        p.extract(REQ)
+    assert ei.value.retryable is False
+
+
 def test_client_error_subclass_mapped():
     p, _ = _provider(genai_errors.ClientError(429, {"error": {"code": 429, "message": "q"}}))
     with pytest.raises(LLMError) as ei:

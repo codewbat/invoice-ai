@@ -3,3 +3,5 @@ results.fake.md
 results.partial.json
 results.partial.md
 __pycache__/
+results.incomplete.json
+results.incomplete.md

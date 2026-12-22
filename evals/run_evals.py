@@ -8,6 +8,8 @@ Honesty rules (which files get written; P defaults to <repo>/evals/results):
   provider fake                                  -> P.fake.json / P.fake.md
   real provider with --limit or a non-default --data -> P.partial.json / P.partial.md
   real provider over the full default dataset    -> P.json / P.md   (read by GET /stats)
+  real provider where any invoice failed to extract (API errors, quota)
+                                                 -> P.incomplete.json / P.incomplete.md
 No number in any results file is typed by hand: everything comes from this script.
 """
 
@@ -38,6 +40,8 @@ from metrics import SCALAR, field_match, match_line_items, percentile, prf
 FAKE_BANNER = ("Demo mode — FakeProvider echoes ground truth; these numbers test the pipeline, "
                "not the model.")
 PARTIAL_BANNER = ("Partial run (--limit or non-default --data); not shown on the dashboard.")
+INCOMPLETE_BANNER = ("Incomplete run: some invoices failed to extract (API errors or quota), "
+                     "so these numbers are not published to the dashboard.")
 
 
 def r4(x: float | None) -> float | None:
@@ -48,12 +52,14 @@ def r4(x: float | None) -> float | None:
 
 
 def output_suffix(provider: str, *, limit: int | None, data_dir: Path,
-                  default_data: Path = DEFAULT_DATA) -> str:
-    """'' (results.json), '.fake' or '.partial' — see the honesty rules above."""
+                  default_data: Path = DEFAULT_DATA, failures: int = 0) -> str:
+    """'' (results.json), '.fake', '.partial' or '.incomplete' — see the honesty rules above."""
     if provider == "fake":
         return ".fake"
     if limit is not None or data_dir.resolve() != default_data.resolve():
         return ".partial"
+    if failures:
+        return ".incomplete"
     return ""
 
 
@@ -173,6 +179,8 @@ def render_markdown(report: dict, suffix: str) -> str:
         lines += [f"> {FAKE_BANNER}", ""]
     elif suffix == ".partial":
         lines += [f"> {PARTIAL_BANNER}", ""]
+    elif suffix == ".incomplete":
+        lines += [f"> {INCOMPLETE_BANNER}", ""]
     lat = report["latency_ms"]
     latency = " / ".join("n/a" if lat[k] is None else f"{lat[k]:.0f} ms"
                          for k in ("mean", "p50", "p95"))
@@ -294,7 +302,8 @@ def main(argv: list[str] | None = None) -> int:
     report = build_report(scored, provider=provider_name, model=model or provider.model_id,
                           run_at=run_at, dataset_sha=dataset_sha256([p for p, _ in gts]),
                           commit=git_commit())
-    suffix = output_suffix(provider_name, limit=args.limit, data_dir=args.data)
+    suffix = output_suffix(provider_name, limit=args.limit, data_dir=args.data,
+                           failures=report["failures"])
     out_json = Path(f"{args.out_prefix}{suffix}.json")
     out_md = Path(f"{args.out_prefix}{suffix}.md")
     out_json.parent.mkdir(parents=True, exist_ok=True)

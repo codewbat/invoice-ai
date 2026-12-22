@@ -65,7 +65,10 @@ class GeminiProvider:
             )
         except genai_errors.APIError as e:
             code = getattr(e, "code", None)
-            raise LLMError(f"Gemini API error {code}", retryable=code in RETRYABLE) from e
+            # A daily free-tier quota won't recover within our retry window: retrying only
+            # burns more of it, so fail fast. Per-minute 429s stay retryable.
+            daily_quota = code == 429 and "PerDay" in str(e)
+            raise LLMError(f"Gemini API error {code}", retryable=code in RETRYABLE and not daily_quota) from e
         except Exception as e:  # network/timeout (httpx2.*, TimeoutError, ConnectionError, ...)
             raise LLMError(f"Gemini call failed: {type(e).__name__}", retryable=True) from e
         try:

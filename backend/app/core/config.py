@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     llm_provider: Literal["auto", "fake", "gemini"] = "auto"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-flash-latest"
+    gemini_model: str = "gemini-3.5-flash-lite"
     llm_max_attempts: int = Field(3, ge=1, le=5)
     llm_backoff_base_s: float = 1.0  # sleep base * 2**(attempt-1) before retry
     llm_timeout_s: float = 25.0  # per call; worst case 3x25 + 1 + 2 ~ 78 s

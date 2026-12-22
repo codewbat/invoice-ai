@@ -111,7 +111,7 @@ the page URL to use a different backend. The Android emulator reaches the host a
 
 | Suite | Command | Result (measured 22 Dec 2026) |
 |---|---|---|
-| Backend: unit, graph, API, contract, eval-metrics tests | `cd backend && LLM_PROVIDER=fake uv run pytest` | 381 passed, 1 skipped |
+| Backend: unit, graph, API, contract, eval-metrics tests | `cd backend && LLM_PROVIDER=fake uv run pytest` | 383 passed |
 | Backend lint | `cd backend && uv run ruff check .` | clean |
 | App: shared `commonTest` (view models, DTO contract, money formatting, export) | `cd app && ./gradlew :composeApp:testAndroidHostTest :composeApp:wasmJsTest` | 92 tests, 0 failures on each target |
 
@@ -131,9 +131,28 @@ It reports field accuracy, line-item F1, routing precision and recall for `needs
 latency p50/p95. The fake run only shows that the pipeline works. `FakeProvider` echoes the
 ground truth, so its scores say nothing about model quality.
 
-**There are no real-model numbers yet. They will be added here from `evals/results.md` after
-a Gemini run.** No numbers are typed in by hand: a test recomputes the headline metrics of a
-committed `results.json` from its per-invoice rows. See [`evals/README.md`](evals/README.md).
+### Results with a real model
+
+Run on 22 Dec 2026 with `gemini-3.5-flash-lite`, all 20 invoices, 0 extraction failures
+(full table: [`evals/results.md`](evals/results.md)):
+
+| Metric | Result |
+|---|---|
+| Field accuracy (8 header fields) | **100%** |
+| Line-item F1 | **100%** |
+| Review routing (5 invoices with deliberate errors) | **100%** precision and recall, 0 misrouted |
+| Latency per invoice | p50 3.8 s · p95 12.3 s |
+
+**Read these with care.** The invoices are generated, clean, printed layouts, which are easy for a
+current vision model. Real phone photos of crumpled or handwritten bills will score lower. The
+useful signal here is that the whole pipeline (extraction → validation → routing) is wired
+correctly end to end, and that the eval harness can measure it. Adding real-world bills to
+`evals/data/` is the next step.
+
+No numbers are typed in by hand: they come from `run_evals.py`, and a test recomputes the
+headline metrics of the committed `results.json` from its per-invoice rows. A run where any
+invoice fails to extract (for example a quota error) is written to `results.incomplete.*` and
+never reaches the dashboard. See [`evals/README.md`](evals/README.md).
 
 ## Repository layout
 

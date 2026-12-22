@@ -99,6 +99,11 @@ def test_output_suffix_honesty_rules(tmp_path):
                                    default_data=default) == ".partial"
     assert run_evals.output_suffix("gemini", limit=None, data_dir=default,
                                    default_data=default) == ""
+    # any extraction failure on a full real run must not reach results.json (the dashboard)
+    assert run_evals.output_suffix("gemini", limit=None, data_dir=default,
+                                   default_data=default, failures=1) == ".incomplete"
+    assert run_evals.output_suffix("fake", limit=None, data_dir=default,
+                                   default_data=default, failures=3) == ".fake"
 
 
 def test_score_and_report_success_and_failure():
