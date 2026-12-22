@@ -29,6 +29,15 @@ Example numbers are illustrative only; real eval numbers come from `evals/`.
 - **Integration agents**: run `validate_contract.py`-style checks (openapi-spec-validator +
   jsonschema against `examples/`) and diff live backend responses against the schemas.
 
+As built: the backend checks live in `backend/tests/contract/` (`test_examples.py`,
+`test_routes_parity.py`, `test_live_responses.py`); the app embeds the examples in
+`app/composeApp/src/commonTest/kotlin/com/invoiceai/ContractExamples.kt` (generated; regenerate
+when an example changes) and decodes them in `DtoContractTest`.
+
+`Issue.message` is a stable, technical string from the backend (contract keys, plain 2-dp numbers).
+Clients may build their own display text from `Issue.code` + `Issue.field` + the invoice fields and
+use `message` as the fallback; the app does this in `ui/components/IssueText.kt`.
+
 Binary endpoints (no JSON example): `GET /invoices/{id}/file` (original upload) and
 `GET /invoices/export.xlsx?status=` (Excel workbook, added in 1.1.0: sheets "Invoices" and
 "Line items", `Content-Disposition: attachment; filename="invoices-YYYYMMDD.xlsx"`,

@@ -1,5 +1,6 @@
 package com.invoiceai.ui.screens
 
+import com.invoiceai.data.model.CurrencyTotal
 import com.invoiceai.data.model.InvoiceStatus
 import com.invoiceai.domain.ExportOutcome
 import com.invoiceai.domain.Outcome
@@ -8,6 +9,8 @@ import com.invoiceai.ui.components.heroTexts
 import com.invoiceai.ui.preview.SampleData
 import com.invoiceai.ui.screens.home.HomeViewModel
 import com.invoiceai.ui.screens.home.RECENT_LIMIT
+import com.invoiceai.ui.screens.home.forHero
+import com.invoiceai.ui.screens.home.heroCurrency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -127,5 +130,37 @@ class HomeViewModelTest {
         val empty = heroTexts(SampleData.emptyStats)
         assertEquals("TOTAL PROCESSED", empty.label)
         assertEquals("₹0.00", empty.value)
+    }
+
+    private fun mixed(vararg t: CurrencyTotal) =
+        SampleData.stats.copy(invoiceCount = t.sumOf { it.invoiceCount }, totalsByCurrency = t.toList())
+
+    @Test
+    fun heroPrefersInrEvenWhenGbpTotalIsLarger() {
+        // Backend order is by raw total, so GBP comes first here.
+        val stats = mixed(CurrencyTotal("GBP", 90000.0, 2), CurrencyTotal("INR", 5000.0, 1))
+        assertEquals("INR", heroCurrency(stats.totalsByCurrency)?.currency)
+        val ordered = stats.forHero().totalsByCurrency.map { it.currency }
+        assertEquals(listOf("INR", "GBP"), ordered)
+        val t = heroTexts(stats.forHero())
+        assertEquals("TOTAL PROCESSED (INR)", t.label)
+        assertTrue(t.meta.startsWith("1 invoice · + GBP "), t.meta)
+    }
+
+    @Test
+    fun heroWithoutInrUsesCurrencyWithMostInvoices() {
+        val stats = mixed(CurrencyTotal("GBP", 90000.0, 1), CurrencyTotal("USD", 300.0, 4), CurrencyTotal("EUR", 50.0, 2))
+        assertEquals("USD", heroCurrency(stats.totalsByCurrency)?.currency)
+        assertEquals(listOf("USD", "GBP", "EUR"), stats.forHero().totalsByCurrency.map { it.currency })
+        assertEquals("TOTAL PROCESSED (USD)", heroTexts(stats.forHero()).label)
+    }
+
+    @Test
+    fun heroCountTieBreaksOnLargerTotal() {
+        val stats = mixed(CurrencyTotal("EUR", 100.0, 3), CurrencyTotal("USD", 700.0, 3))
+        assertEquals("USD", heroCurrency(stats.totalsByCurrency)?.currency)
+        assertEquals(listOf("USD", "EUR"), stats.forHero().totalsByCurrency.map { it.currency })
+        assertNull(heroCurrency(emptyList()))
+        assertEquals(SampleData.emptyStats, SampleData.emptyStats.forHero())
     }
 }

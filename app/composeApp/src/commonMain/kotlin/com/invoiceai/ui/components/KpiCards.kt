@@ -199,7 +199,7 @@ fun EvalCard(eval: EvalSummary?, avgLatencyMs: Double?, modifier: Modifier = Mod
                 buildAnnotatedString {
                     append("Evals not run yet. Run ")
                     withStyle(SpanStyle(fontFamily = AppTypeScale.mono.fontFamily, fontWeight = FontWeight.Medium)) {
-                        append("uv run python evals/run_evals.py")
+                        append("cd backend && uv run python ../evals/run_evals.py")
                     }
                 },
                 modifier = Modifier.padding(top = 8.dp),

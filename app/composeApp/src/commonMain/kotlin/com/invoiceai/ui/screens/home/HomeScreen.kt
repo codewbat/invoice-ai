@@ -227,7 +227,7 @@ private fun Overview(
     onUpload: () -> Unit,
 ) {
     val stats = state.stats ?: return
-    KpiHeroCard(stats)
+    KpiHeroCard(remember(stats) { stats.forHero() })
     if (state.isEmpty) {
         Spacer(Modifier.height(10.dp))
         val shape = MaterialTheme.shapes.large

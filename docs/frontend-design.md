@@ -164,6 +164,9 @@ cached in `lazy`. Required icons and path data:
 | Close | `M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z` |
 | Delete | `M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z` |
 | Download | `M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z` (Material "file_download"; Export to Excel) |
+| ChevronRight | `M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z` (added during build) |
+| Expand | `M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z` (added during build) |
+| ArrowDropDown | `M7,10l5,5 5,-5z` (added during build) |
 
 Icons tint via `Icon(imageVector, contentDescription, tint = …)`; the black fill is replaced by the tint.
 
@@ -199,12 +202,17 @@ Type-safe routes (`navigation/Routes.kt`, all `@Serializable`):
 
 ```kotlin
 @Serializable data object HomeRoute
-@Serializable data class InvoicesRoute(val status: String? = null) // contract status value or null
+@Serializable data class InvoicesRoute(val status: String = ALL) { // contract status value or ALL
+    companion object { const val ALL = "all" }
+}
 @Serializable data object ReviewRoute
 @Serializable data object SettingsRoute
 @Serializable data object UploadRoute
 @Serializable data class InvoiceRoute(val id: String)               // detail (+ edit mode inside)
 ```
+
+Build note: `status` is a non-null `String` defaulting to `"all"` because a null argument shows as `?status=null` in the
+web URL; `AppNavHost` maps `"all"` back to "no filter".
 
 Edit is a **mode of the detail screen**, not a route (same ViewModel, keeps unsaved edits, simpler two-pane).
 Processing is a **state of the Upload screen**, not a route (no back-stack entry for a transient state).
@@ -305,7 +313,8 @@ Services LLP (Delhi). Previews use `SampleData.kt` (FE-1) built from `contract/e
   EmptyState card "No invoices yet — upload your first one" with Upload button; EvalCard shows
   "Evals not run yet. Run `uv run python evals/run_evals.py`" when `latest_eval == null`. Error = ErrorState full screen.
   Pull-to-refresh (`PullToRefreshBox`) on phone; refresh icon button in top bar on web.
-- `totals_by_currency`: hero shows the first entry (largest); label = `"TOTAL PROCESSED (${first.currency})"`, where
+- `totals_by_currency`: hero shows INR when present, otherwise the currency with the most invoices (tie → larger total);
+  totals are never compared across currencies (`ui/screens/home/HeroCurrency.kt`, build decision). Label = `"TOTAL PROCESSED (${first.currency})"`, where
   currency `"UNKNOWN"` renders as "Unknown currency" and its amount without a symbol; others as "+ USD 1,200.00" line.
   If empty → label "TOTAL PROCESSED", value ₹0.00.
 - Avg latency: `avg_latency_ms` → "2.8 s" (≥1000 ms) or "57 ms"; null → "—".
@@ -367,6 +376,8 @@ Processing
 
 - Components: `DropZone` (common UI, wasm wires real drop events), `PickFileButton` (FileKit), `CameraButton`
   (Android only, `rememberCameraLauncher()` returns null on web → hidden), `SelectedFileCard`, `PipelineStepper`.
+  Build note: the demo badge on this screen is the shared `DemoBadgeWithInfo(visible = demoMode)` (`DemoBadge.kt`),
+  the same component the scaffold and Settings use, so the info dialog text is in one place.
 - Flow: pick/drop/camera → `PickedFile(name, bytes, mimeType)` → client-side check: **size only** (≤ 10 485 760 B, else the
   same UiError as the server's 413, no request). Type is **not** checked client-side: Android content URIs often have
   display names without an extension (or `.heic`); the part is then sent as `application/octet-stream` and the server's
@@ -425,6 +436,10 @@ Phone                                   Web expanded (inside detail pane or full
 - Issue → field mapping: `issue.field` equals a top-level key → that `FieldRow`; `line_items[i].key` → that table cell (red cell
   outline) and message under the row; `line_items` → table header; `null` → summary card only.
 - Confidence: `field_confidence[key]` (top-level keys only; line items use the `line_items` key on the table header).
+  Build note: a field with no value ("— Not found") shows no confidence bar (nothing to be confident about; `FieldRow.kt`).
+- Issue wording (build decision): the frontend owns display text. `ui/components/IssueText.kt` builds it from `Issue.code`
+  plus the invoice's current fields (e.g. "Total: 2,981.64 + 149.08 = 3,130.72 ≠ 3,630.72"); the server `Issue.message`
+  is only the fallback (field keys replaced by labels, numbers grouped) when the code is unknown or values are missing.
   Missing key → no bar ("not scored"). Bar colour by thresholds in 1.2, percentage text `labelMedium tnum`.
 - Field highlight: `issue` colours — 1.5 dp `issue.border` outline, `issue.fill` background, `AppIcons.Error` + bodySmall message in `error` colour.
 - Null values render as "—" in `onSurfaceVariant` italic + "Not found" helper.
@@ -518,6 +533,7 @@ Phone                                   Web expanded (inside detail pane or full
 - Demo badge: global `AppStatus.health` flow; when `demo_mode == true`, `DemoBadge` is shown in every top bar (phone)
   or at the bottom of the rail (web) and tapping it opens a tooltip/dialog "Demo mode: the backend uses a fake model.
   Set GEMINI_API_KEY on the server for real extraction."
+  As built, every place uses `DemoBadgeWithInfo(visible)` from `ui/components/DemoBadge.kt` (badge + info dialog).
 
 ### 3.8 Export to Excel (Dashboard + Invoices list) — contract `GET /invoices/export.xlsx` (1.1.0)
 
@@ -721,7 +737,7 @@ kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 coil = "3.7.0"
 filekit = "0.17.1"
-android-compileSdk = "36"
+android-compileSdk = "36"   # as built: "37" + android-compileSdkMinor = "1" (navigation 2.10.0 / coil 3.7.0 AARs need 37.1+)
 android-targetSdk = "36"
 android-minSdk = "24"
 
@@ -831,6 +847,8 @@ plugins {
 android {
     namespace = "com.invoiceai.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // As built: compileSdk { version = release(37) { minorApiLevel = 1 } } (compileSdk "37" + compileSdkMinor "1"
+    // in libs.versions.toml); composeApp's androidLibrary block uses compileSdk = 37. targetSdk stays 36, minSdk 24.
     defaultConfig {
         applicationId = "com.invoiceai.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
@@ -1045,6 +1063,7 @@ Package `com.invoiceai.platform` unless the row says otherwise.
 | `@Composable expect fun Modifier.fileDropTarget(enabled: Boolean, onDragActive: (Boolean) -> Unit, onDropped: (PickedFile) -> Unit): Modifier` | returns `this` (no-op) | registers `dragenter/dragover/dragleave/drop` on `document` in a `DisposableEffect`, `preventDefault()`, takes first `File`, reads with `FileReader.readAsArrayBuffer` → `Int8Array` → `ByteArray` (loop copy), mime from name | FE-3 |
 | `@Composable expect fun BindBrowserNavigation(navController: NavHostController)` — package **`com.invoiceai.navigation`**, file `commonMain/.../navigation/BrowserNavigation.kt` | no-op, `androidMain/.../navigation/BrowserNavigation.android.kt` | `LaunchedEffect(navController) { navController.bindToBrowserNavigation() }` or no-op if API missing (see 4.3), `wasmJsMain/.../navigation/BrowserNavigation.wasmJs.kt` | FE-2 |
 | `expect suspend fun saveExportFile(file: ExportFile): SaveResult` — file `platform/ExportSaver.kt` | `ExportSaverAndroid.kt`: `FileKit.openFileSaver(suggestedName, defaultExtension = "xlsx", allowedExtensions = setOf("xlsx"))` → `null` ⇒ `Cancelled`; else `file.write(bytes)` ⇒ `Saved`; exception ⇒ `Unsupported` (caller falls back to opening the URL) | `ExportSaverWasm.kt`: `FileKit.download(file.bytes, file.fileName)` ⇒ `Saved`; exception ⇒ `Unsupported` | FE-1 |
+| `@Composable expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)` — file `platform/FilePlatform.kt` (added during build) | `androidx.activity.compose.BackHandler(enabled, onBack)` | no-op (browser back is handled by `BindBrowserNavigation`) | FE-3 |
 
 Base URL resolution (in `AppContainer` init, FE-1): `startupBaseUrlOverride()?.also { settingsStore.putString(KEY_BASE_URL, it) }
 ?: settingsStore.getString(KEY_BASE_URL) ?: defaultBaseUrl()`. So the GitHub Pages build is opened once as
@@ -1098,6 +1117,9 @@ for non-INR; prefix `-` when negative. Unit tests: `184250.5 → ₹1,84,250.50`
 
 Field labels (`FieldNames.kt`): vendor_name "Vendor name", vendor_gstin "GSTIN", invoice_number "Invoice no.",
 invoice_date "Invoice date", currency "Currency", line_items "Line items", subtotal "Subtotal", tax_total "Tax (GST)", total "Total".
+Build note: the tax label depends on currency (`taxLabel(currency)` / `fieldLabel(key, currency)`): "Tax (GST)" for INR or
+no currency (also AUD, NZD, SGD, CAD, MYR), "Tax (VAT)" for GBP, EUR and other VAT currencies (AED, SAR, CHF, SEK, NOK,
+DKK, PLN, ZAR), plain "Tax" otherwise (e.g. USD).
 
 ---
 

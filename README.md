@@ -1,176 +1,155 @@
 # InvoiceAI
 
-Upload an invoice photo or PDF. A vision LLM pulls out the fields, deterministic Python rules
-check the math, GSTIN and dates, and anything that does not add up goes to a human review queue.
-Approved invoices can be exported to Excel.
+**Upload an invoice photo or PDF. A vision LLM extracts the fields, plain Python rules check the math, and anything that does not add up goes to a human review queue.**
 
-- **Backend:** FastAPI + LangGraph pipeline (prepare → extract with retries → validate → route), SQLite.
-- **Client:** one Kotlin Compose Multiplatform codebase that runs as an Android app and as a web app (Wasm).
-- **Evals:** a reproducible set of 20 synthetic invoices with ground truth and a runner that uses the production pipeline.
+FastAPI + LangGraph backend, and one Kotlin Compose Multiplatform client that runs on Android and in the browser (Wasm).
 
-The LLM never decides the status. It only proposes field values. Whether an invoice is
-`auto_approved` or `needs_review` is decided by plain, unit-tested Python rules.
+| Dashboard | Review queue (issue highlighted) |
+|---|---|
+| ![Dashboard](docs/screenshots/web-dashboard.png) | ![Review queue](docs/screenshots/web-review.png) |
+| **Invoice detail (dark theme)** | **Invoices list + Excel export** |
+| ![Invoice detail, dark theme](docs/screenshots/web-detail.png) | ![Invoices list with export](docs/screenshots/web-invoices-export.png) |
 
-## Architecture
+| Phone: home | Phone: invoice that needs review |
+|---|---|
+| <img src="docs/screenshots/mobile-home.png" width="280" alt="Phone home screen"> | <img src="docs/screenshots/mobile-detail.png" width="280" alt="Phone invoice detail"> |
+
+<sub>Screenshots come from the web build in demo mode (`LLM_PROVIDER=fake`) with invoices from `evals/data/`. The phone shots use a 375×812 viewport. The Android app uses the same Compose UI code.</sub>
+
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Client["Compose Multiplatform app"]
-        android["Android"]
-        web["Web (wasmJs)"]
+    upload["Upload<br/>PNG / JPEG / WebP / PDF"] --> prepare
+    subgraph Graph["LangGraph pipeline"]
+        prepare["prepare<br/>check file bytes, PDF page 1 → PNG"]
+        extract["extract<br/>vision LLM → JSON fields<br/>+ per-field confidence<br/>(retry with backoff)"]
+        validate["validate<br/>9 deterministic rules"]
+        route{"route"}
+        prepare --> extract --> validate --> route
     end
-    subgraph Backend["FastAPI backend (uvicorn :8000)"]
-        api["REST API<br/>/invoices, /stats, /health,<br/>/invoices/export.xlsx"]
-        subgraph Graph["LangGraph InvoicePipeline"]
-            prepare["prepare<br/>sniff, PDF page 1 / image → PNG"]
-            extract["extract<br/>LLM call + retry/backoff"]
-            validate["validate<br/>9 deterministic rules"]
-            route["route<br/>auto_approved / needs_review"]
-            prepare --> extract --> validate --> route
-        end
-        api --> prepare
-        export["Excel export<br/>(openpyxl, 2 sheets)"]
-        api --> export
-    end
-    llm[("Gemini Flash (vision)<br/>or FakeProvider in demo mode")]
-    db[("SQLite + upload dir<br/>backend/data/")]
-    evals[["evals/run_evals.py"]]
-
-    android -->|HTTP JSON + multipart| api
-    web -->|HTTP + CORS| api
-    extract --> llm
-    api --> db
-    evals -->|same InvoicePipeline| prepare
+    route -->|no issues| auto["auto_approved"]
+    route -->|any issue| review["needs_review"]
+    review --> human["Human review<br/>edit fields → validation re-runs → approve"]
+    human --> approved["approved"]
+    auto --> export[("Excel export")]
+    approved --> export
 ```
 
-The HTTP API is defined in [`contract/openapi.yaml`](contract/openapi.yaml) (v1.1.0). The design
-docs are in [`docs/`](docs/): `design.md`, `architecture.md`, `backend-design.md`,
-`frontend-design.md` and `ui-mockups.html`.
+The LLM only proposes field values. It never decides the status. Whether an invoice is
+`auto_approved` or `needs_review` is decided by unit-tested Python rules, and editing an
+invoice never auto-approves it. A person has to press Approve.
 
 ## Features
 
-- Upload PNG, JPEG, WebP or PDF, up to 10 MB. The file type is checked from its bytes, not its name.
-- Field extraction: vendor name, vendor GSTIN, invoice number, date, currency, line items,
-  subtotal, tax and total, each with a per-field confidence.
-- Validation rules: missing fields, line amount = qty × rate, subtotal = sum of lines,
-  total = subtotal + tax (±1.00 tolerance), GSTIN format, dates that are invalid or
-  in the future, invalid currency, low confidence, and extraction errors.
-- Review queue: flagged fields are highlighted, a reviewer edits them (`PATCH` re-runs
-  validation), then approves. An edit never auto-approves an invoice.
-- **Excel export:** `GET /invoices/export.xlsx` (optional `?status=` filter) returns a workbook
-  with an `Invoices` sheet and a `Line items` sheet. Headers are bold and frozen, with an
-  autofilter. Money and date columns are real numbers and dates, not text. Cells that start like
-  a formula are escaped to block formula injection. The response carries `Content-Disposition`
-  and `X-Invoice-Count`, and both are exposed through CORS for the web app.
-- Dashboard (`GET /stats`): counts by status, totals per currency, average latency, and the
-  latest real eval result if one has been committed.
-- Retries with exponential backoff for retryable LLM errors. Errors come back as a single JSON
-  error envelope.
+- **Vision extraction with per-field confidence.** Vendor, GSTIN, invoice number, date, currency,
+  line items, subtotal, tax and total, each with its own confidence score. Gemini Flash is called
+  with a JSON response schema.
+- **9 deterministic validation rules:** missing fields, line amount = qty × rate, subtotal = sum
+  of lines, total = subtotal + tax (±1.00), GSTIN format, invalid or future dates, invalid
+  currency, low confidence, and extraction failure.
+- **Review queue.** Flagged fields are highlighted next to the original image. The reviewer
+  fixes them (`PATCH` re-runs validation) and approves.
+- **Excel export.** `GET /invoices/export.xlsx` returns an `Invoices` sheet and a `Line items`
+  sheet with typed numbers and dates, frozen bold headers and autofilter. Cells are escaped to
+  block formula injection.
+- **Android + Web from one Kotlin codebase.** Compose Multiplatform with adaptive layouts: a
+  two-pane list/detail view on wide screens and bottom navigation on phones. Light and dark
+  themes.
+- **Demo mode.** Without an API key the backend uses `FakeProvider`, so the whole app runs
+  offline. The UI shows a `DEMO` badge.
+- Upload limit of 10 MB, file type checked from the file bytes, one JSON error format,
+  OpenAPI contract in [`contract/openapi.yaml`](contract/openapi.yaml).
 
-## Quick start
+## Tech stack
 
-### Backend (demo mode, no API key needed)
+| Layer | Tools |
+|---|---|
+| Backend | Python 3.12, FastAPI, Pydantic v2, LangGraph, SQLModel + SQLite, google-genai (Gemini Flash), Pillow, pypdfium2, openpyxl |
+| Client | Kotlin, Compose Multiplatform (Android + wasmJs), Ktor client, kotlinx.serialization, Navigation |
+| Tooling | uv, pytest, ruff, Gradle wrapper, OpenAPI 3.1 contract tests |
+
+## Quickstart
+
+### Backend
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 cd backend
 uv sync
-cp .env.example .env            # optional; defaults work without it
-LLM_PROVIDER=fake uv run uvicorn app.main:app --port 8000
+LLM_PROVIDER=fake uv run uvicorn app.main:app --port 8000   # demo mode, no key
 ```
 
-Then check it:
+To use a real model, copy `backend/.env.example` to `backend/.env` and set
+`GEMINI_API_KEY=...`. With the default `LLM_PROVIDER=auto`, the backend uses Gemini when a key
+is set and demo mode when it is not. `.env` is git-ignored. Do not commit a key.
 
 ```bash
 curl http://127.0.0.1:8000/health
-curl -F "file=@../evals/data/inv_004.png" http://127.0.0.1:8000/invoices   # needs_review: total_mismatch
-curl -o invoices.xlsx http://127.0.0.1:8000/invoices/export.xlsx
+curl -F "file=@../evals/data/inv_004.png" http://127.0.0.1:8000/invoices   # lands in needs_review
 ```
 
-Interactive API docs are at http://127.0.0.1:8000/docs.
-
-Run the tests and the linter:
-
-```bash
-cd backend
-LLM_PROVIDER=fake uv run pytest
-uv run ruff check .
-```
+API docs are served at http://127.0.0.1:8000/docs.
 
 ### App (Android + Web)
 
-Requires a JDK 17+ (Android Studio's bundled JBR works) and the Android SDK. The Gradle wrapper is
-included, so no global Gradle is needed.
+Requires JDK 17+ (Android Studio's bundled JBR works) and the Android SDK.
 
 ```bash
 cd app
-./gradlew :composeApp:wasmJsBrowserDevelopmentRun   # web app at http://localhost:8080
-./gradlew :androidApp:assembleDebug                 # APK in androidApp/build/outputs/apk/debug/
-./gradlew :androidApp:installDebug                  # install on a running emulator / device
+./gradlew :composeApp:wasmJsBrowserDevelopmentRun     # web dev server on http://localhost:8080
+./gradlew :composeApp:wasmJsBrowserDistribution       # static build in composeApp/build/dist/wasmJs/productionExecutable
+./gradlew :androidApp:assembleDebug                   # APK in androidApp/build/outputs/apk/debug/
 ```
 
-The web app calls port 8000 on the host that served the page by default (`http://localhost:8000` locally); `?api=<url>` on the page URL overrides it. The Android emulator reaches the host at
-`http://10.0.2.2:8000`. The base URL can be changed in the app's settings.
+By default, the web app calls port 8000 on the host that served the page. Add `?api=<url>` to
+the page URL to use a different backend. The Android emulator reaches the host at
+`http://10.0.2.2:8000`. You can change the backend URL in Settings on both platforms.
 
-## Demo mode vs Gemini
+## Tests
 
-| `LLM_PROVIDER` | Behaviour |
-|---|---|
-| `fake` | Demo mode. `FakeProvider` returns the ground truth for the eval images (matched by hash or file name), or one of 3 canned invoices for any other file. No network, no key. `/health` reports `demo_mode: true`. |
-| `gemini` | Calls Google Gemini Flash with the invoice image and a JSON response schema. Needs `GEMINI_API_KEY`. |
-| `auto` (default) | Gemini if `GEMINI_API_KEY` is set, otherwise demo mode. |
-
-To use Gemini, put your own key in `backend/.env` (`GEMINI_API_KEY=...`). The `.env` file is
-git-ignored. Never commit a key.
+| Suite | Command | Result (measured 22 Dec 2026) |
+|---|---|---|
+| Backend: unit, graph, API, contract, eval-metrics tests | `cd backend && LLM_PROVIDER=fake uv run pytest` | 381 passed, 1 skipped |
+| Backend lint | `cd backend && uv run ruff check .` | clean |
+| App: shared `commonTest` (view models, DTO contract, money formatting, export) | `cd app && ./gradlew :composeApp:testAndroidHostTest :composeApp:wasmJsTest` | 92 tests, 0 failures on each target |
 
 ## Evals
 
-The full guide is in [`evals/README.md`](evals/README.md). Run these from `backend/`:
+The repo includes 20 synthetic invoices with ground truth (`evals/data/`): three layouts,
+GST and non-GST invoices, rotation, blur and noise. Five of them contain a deliberate error that
+must be routed to review. The runner sends them through the same `InvoicePipeline` the API uses.
 
 ```bash
-uv run python ../evals/run_evals.py --provider fake     # pipeline check -> evals/results.fake.{json,md}
-uv run python ../evals/run_evals.py --provider gemini   # real model    -> evals/results.{json,md}
+cd backend
+uv run python ../evals/run_evals.py --provider fake     # checks the pipeline end to end
+uv run python ../evals/run_evals.py --provider gemini   # real model, needs GEMINI_API_KEY
 ```
 
-Fake runs only show that the pipeline works end to end. FakeProvider echoes the ground truth,
-so its 100% scores say nothing about model quality. Fake and partial runs are written to
-git-ignored files and never to `results.json`. A test recomputes the headline numbers of a
-committed `results.json` from its per-invoice rows, so a hand-edited file fails the suite.
+It reports field accuracy, line-item F1, routing precision and recall for `needs_review`, and
+latency p50/p95. The fake run only shows that the pipeline works. `FakeProvider` echoes the
+ground truth, so its scores say nothing about model quality.
 
-### Results
-
-> **No real-model results yet.** This table is filled in only from `evals/results.md`
-> after a full run with a real key (`--provider gemini`). No number here is typed by hand.
-
-| Metric | Value |
-|---|---|
-| Model | _run with a real key_ |
-| Field accuracy (normalised) | _run with a real key_ |
-| Line-item F1 | _run with a real key_ |
-| Routing precision / recall (needs_review) | _run with a real key_ |
-| Latency p50 / p95 | _run with a real key_ |
-
-## Tech stack
-
-- **Backend:** Python 3.12, FastAPI, Pydantic v2, pydantic-settings, SQLModel + SQLite,
-  LangGraph, google-genai (Gemini), Pillow + pypdfium2, openpyxl, uv, pytest, ruff.
-- **Client:** Kotlin, Compose Multiplatform (Android + wasmJs), Ktor client,
-  kotlinx.serialization, Gradle wrapper.
-- **API contract:** OpenAPI 3.1 ([`contract/openapi.yaml`](contract/openapi.yaml)) with example
-  payloads in [`contract/examples/`](contract/examples/). Contract tests check live responses
-  against it.
+**There are no real-model numbers yet. They will be added here from `evals/results.md` after
+a Gemini run.** No numbers are typed in by hand: a test recomputes the headline metrics of a
+committed `results.json` from its per-invoice rows. See [`evals/README.md`](evals/README.md).
 
 ## Repository layout
 
 ```
-backend/    FastAPI app, LangGraph pipeline, validation rules, tests
-app/        Compose Multiplatform client (Android + Web)
+backend/    FastAPI app, LangGraph pipeline (app/graph), validation rules (app/validation), tests
+app/        Compose Multiplatform client: composeApp (shared UI + web), androidApp
 evals/      synthetic dataset, generator, metrics, runner
-contract/   OpenAPI contract + examples
-docs/       design, architecture, backend/frontend design, UI mockups, plan
+contract/   OpenAPI 3.1 contract + example payloads
+docs/       design docs, UI mockups, screenshots
 ```
+
+Design docs: [`docs/design.md`](docs/design.md), [`docs/architecture.md`](docs/architecture.md),
+[`docs/backend-design.md`](docs/backend-design.md),
+[`docs/frontend-design.md`](docs/frontend-design.md), [`docs/plan.md`](docs/plan.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The bundled Inter and JetBrains Mono fonts are under the SIL Open
+Font License 1.1, see [LICENSE-fonts](LICENSE-fonts).

@@ -235,6 +235,25 @@ Repo
 
 ## 5. Status notes / open requests
 
+### Build status (2026-12-22)
+
+Built:
+- Contract 1.1.0 (`contract/openapi.yaml` + examples).
+- Backend: FastAPI + LangGraph pipeline (prepare → extract → validate → route), SQLite storage, review/edit/approve,
+  stats, Excel export, demo mode with the fake provider; `evals/` harness.
+- App: Kotlin Compose Multiplatform, Android + web (wasmJs): Dashboard, Upload/Processing, Detail/Edit/Approve,
+  Review queue, Invoices list with filters, Settings, Excel export.
+- Font licences: `LICENSE-fonts` (Inter, JetBrains Mono, SIL OFL 1.1).
+
+Tests (run 2026-12-22):
+- Backend: `cd backend && uv run pytest -p no:cacheprovider -o addopts="" -q` → 381 passed, 1 skipped.
+- App: `./gradlew :composeApp:allTests` (from `app/`, JBR as JAVA_HOME) → 92 tests passed on the Android host target and 92 on wasmJs browser (0 failures, 0 skipped).
+
+Left:
+- Real Gemini eval run (`evals/run_evals.py` with a real key). No accuracy numbers exist yet; the README eval table
+  stays empty until that run.
+- Deploy: backend host and the GitHub Pages web build (`?api=` pointing at it).
+
 - 2026-12-22: Contract bumped to 1.1.0 (Excel export). Docs updated: design.md, architecture.md,
   backend-design.md (§1 openpyxl 3.1.5, §8.3 route, §8.6 workbook spec, §10 test notes + `test_export.py`),
   frontend-design.md (§3.8 export flow, §6.2/6.4/6.5 interfaces, §8 ownership), ui-mockups.html
